@@ -1,0 +1,28 @@
+/* 唯一一处颜色、字体、玻璃、圆角变量。所有页面只用这里的变量。
+   来源：风格稿.html（液态玻璃 + Calm Kit 配色，12-09 她给的参考图）。以后写设计规范时以这里为准。 */
+:root{
+  /* Calm Kit 色板 */
+  --sage:#6B7F6E; --moss:#A7B8A7; --mist:#D9E1D9; --ivory:#F4EFE8; --sand:#C9BDAF;
+  /* 文字 */
+  --ink:#2F3A31; --ink2:#5E675F; --ink3:#7F877D;
+  /* 功能色：只在比对结果里出现 */
+  --ok:#5E8A63; --bad:#B0675A; --bad-bg:#F3E2DC;
+  /* 玻璃 */
+  --glass:rgba(255,255,255,.50); --glass-strong:rgba(255,255,255,.72); --edge:rgba(255,255,255,.78);
+  --blur:18px;
+  --shadow:0 10px 30px rgba(60,70,55,.12), 0 1px 2px rgba(60,70,55,.08);
+  --shadow-btn:0 4px 12px rgba(107,127,110,.35);
+  /* 形状 */
+  --r-card:20px; --r-field:16px; --r-pill:999px; --tap:44px;
+  /* 字体：界面用 Inter（设备上没有时用系统字体）；要背的英文原文用衬线 */
+  --ui:Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI","PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+  --quote:"Iowan Old Style","Palatino","Georgia","Times New Roman",serif;
+  /* 范文作用色（淡） */
+  --cT:#D8E4D9; --cX:#ECE8E1; --cE:#EFE2CE; --cA:#F2DDD3; --cP:#E2E1EC; --cL:#D5E3E4; --cB:#E4E9DC;
+  /* 背景光影 */
+  --bg:
+    radial-gradient(60% 45% at 85% 6%, rgba(255,248,232,.95), transparent 70%),
+    radial-gradient(55% 40% at 8% 96%, rgba(167,184,167,.55), transparent 70%),
+    radial-gradient(40% 30% at 96% 70%, rgba(201,189,175,.55), transparent 70%),
+    linear-gradient(160deg,#F1ECE4,#E6E3DA);
+}

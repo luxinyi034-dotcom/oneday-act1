@@ -1,0 +1,161 @@
+/* 范文拆解、设置、第一次打开、启动 */
+(function(){
+"use strict";
+const {S, V, A, esc, rich, go, root, save, render, toast} = App;
+const APP_VERSION = "0.1.0";
+const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
+
+/* ---------- 范文 ---------- */
+V.essays = () => {
+  const E = S.content.essays || [];
+  const last = S.P.pos.last && E.find(e => e.id === S.P.pos.last.id);
+  return (last ? `<button class="btn full sec" data-a="openEssay" data-k="${last.id}" style="margin-bottom:14px">接着看：${esc(last.key)} ›</button>` : "")
+    + E.map(es => `<div class="glass card"><div class="lab">${esc(es.key)} · ${es.words} WORDS</div><div style="font-size:18px;font-weight:500;margin:4px 0 6px">${esc(es.title)}</div>
+      <div class="q s15">${rich(es.prompt)}</div><div style="margin-top:10px">${es.qtype.split(" + ").map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join("")}</div>
+      <div class="muted">${esc(es.source)}</div><button class="btn small" data-a="openEssay" data-k="${es.id}" style="margin-top:10px">开始拆解 →</button></div>`).join("")
+    + `<div class="muted" style="margin:0 4px">以后加的范文会出现在这里（要先按现在的 A / B / C 核过）。</div>`;
+};
+A.openEssay = d => {
+  const es = S.content.essays.find(e => e.id === d.k); if(!es) return;
+  if(S.mode !== "x"){ S.mode = "x"; S.stack = [{page:"essays", args:{}}]; }
+  const pos = S.P.pos[es.id] || {};
+  go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null)});
+};
+const LV = [["骨架", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null]];
+V.essay = (a) => {
+  const es = S.content.essays.find(e => e.id === a.id), st = S.st;
+  if(st.pi == null){ st.pi = a.pi; st.si = a.si; st.lv = (S.P.pos[es.id]||{}).lv ?? 2; }
+  const p = es.paras[st.pi], show = LV[st.lv][1];
+  const left = p.sentences.map((s,i) => (!show || show.includes(s.c)) ? `<span class="s c${s.c} ${st.si===i?"sel":""}" data-a="sent" data-v="${i}">${rich(s.t)}</span>` : `<span class="ghost" data-a="sent" data-v="${i}">${esc(s.role.split("（")[0].split("：")[0])}</span>`).join(" ");
+  const ann = (s, i) => `<div class="glass ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div style="margin-top:4px">${esc(s.why)}</div>${s.src.map(x => x.ref && S.EV[x.ref] ? `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`).join("")}</div>`;
+  const used = [...new Set(es.paras.flatMap(pp => pp.sentences.flatMap(s => s.src.filter(x => x.ref).map(x => x.ref))))].map(id => S.EV[id]).filter(Boolean);
+  return `<div class="glass card" style="padding:12px 16px"><div class="zh">${esc(es.key)} · ${esc(es.qtype)}</div><div class="q s15" style="margin-top:2px">${rich(es.prompt)}</div><div class="muted" style="margin-top:4px">打算：${esc(es.plan)}</div></div>
+    <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(x.label.split("：")[0])}</button>`).join("")}</div><span class="sp"></span>
+      <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>
+    <div class="split"><div class="l glass q" style="font-size:16px">${left}<div class="muted" style="font-family:var(--ui);margin-top:12px">${esc(p.label)}</div></div><div class="r">${p.sentences.map(ann).join("")}</div></div>
+    <h3>这篇用到的证据（${used.length} 条）</h3><div class="glass card">${used.map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("")}</div>
+    ${st.si != null && window.innerWidth <= 900 ? `<div class="sheet glass fade">${ann(p.sentences[st.si], st.si)}<button class="btn small sec" data-a="sent" data-v="-1">收起</button></div>` : ""}`;
+};
+V.after_essay = () => { const s = S.st.si; if(s != null && window.innerWidth > 900){ document.getElementById("ann"+s)?.scrollIntoView({block:"nearest", behavior:"smooth"}); } };
+function remember(){ const a = App.cur().args; S.P.pos[a.id] = {pi:S.st.pi, si:S.st.si, lv:S.st.lv, u:Date.now()}; S.P.pos.last = {id:a.id, u:Date.now()}; save(); }
+A.sent = (d, el, e) => { if(window.getSelection && String(window.getSelection()).length > 2) return; const v = +d.v; S.st.si = v < 0 || S.st.si === v ? null : v; remember(); render(); };
+A.para = d => { S.st.pi = +d.v; S.st.si = null; remember(); render(); };
+A.lv = d => { S.st.lv = +d.v; remember(); render(); };
+
+/* ---------- 设置 ---------- */
+V.set = () => {
+  const s = S.P.settings, cfg = Store.cfg(), meta = Store.meta(), t = Core.today();
+  const inScope = S.items.filter(i => s.scope === "all" || i.star);
+  const learnedN = inScope.filter(i => S.P.items[i.id]).length, mast = inScope.filter(i => (S.P.items[i.id]||{}).m).length;
+  const chips = (key, vals, lab = v => v) => vals.map(v => `<button class="chip ${s[key]===v?"on":""}" data-a="setv" data-k="${key}" data-v="${v}">${lab(v)}</button>`).join("");
+  const bks = Store.backups();
+  return `<div class="glass card"><div class="lab">进度</div><div class="row" style="margin-top:8px">
+      <div class="stat"><div class="big">${learnedN}</div><div class="muted">学过</div></div><div class="stat"><div class="big">${mast}</div><div class="muted">已掌握</div></div><div class="stat"><div class="big">${inScope.length}</div><div class="muted">${s.scope==="all"?"全部":"带星的"}</div></div></div></div>
+    <div class="glass card"><div class="lab">每天</div>
+      <div class="zh" style="margin:10px 0 6px">新学几条</div>${chips("newPerDay", [3,6,10,15])}
+      <div class="zh" style="margin:8px 0 6px">复习最多几条</div>${chips("maxReview", [10,20,30,999], v => v===999 ? "不限" : v)}
+      <div class="zh" style="margin:8px 0 6px">练哪些</div>${chips("scope", ["star","all"], v => v==="star" ? "只练带星的（第一轮）" : "全部")}
+      <div class="muted" style="margin-top:6px">今天还没开始做时，改了马上重排；已经开始了，明天起生效。没排进今天的明天再排，不会丢。一天从凌晨 4 点算起。</div></div>
+    <div class="glass card"><div class="lab">下次考试</div><div class="row" style="margin-top:8px"><input class="field" type="date" id="exam" value="${esc(s.exam)}" style="flex:1"><button class="btn small sec" data-a="saveExam">存</button>${s.exam ? `<button class="btn small sec" data-a="clearExam">清掉</button>` : ""}</div>
+      <div class="muted" style="margin-top:6px">${s.exam ? `考前 ${Core.EXAM_WINDOW} 天（${Core.addDays(s.exam, -Core.EXAM_WINDOW).slice(5)} 起），所有还没掌握的都排进来，全部整句默写。` : "还没填。学校定了 SAC 日期再填。"}</div></div>
+    <div class="glass card"><div class="lab">同步</div>
+      ${cfg.token ? `<div style="margin-top:6px;font-size:14px">私有仓库：${esc(cfg.repo)}</div><div class="muted">上次同步：${meta.lastSync ? new Date(meta.lastSync).toLocaleString() : "还没有"}${meta.lastErr ? ` · 上次出错：${esc(meta.lastErr)}` : ""}</div>
+        <div class="row wrap" style="margin-top:10px"><button class="btn small" data-a="sync">现在同步</button><button class="btn small sec" data-a="pullContent">重新取内容</button><button class="btn small sec" data-a="retoken">换令牌</button></div>`
+        : `<div class="muted" style="margin-top:6px">${cfg.dev ? "现在是本机测试，进度只存在这台设备。" : "还没连 GitHub，进度只存在这台设备。"}</div><button class="btn small" data-a="retoken" style="margin-top:10px">连上 GitHub</button>`}</div>
+    <div class="glass card"><div class="lab">备份</div><div class="row wrap" style="margin-top:8px"><button class="btn small sec" data-a="export">导出进度文件</button><label class="btn small sec">导入进度文件<input type="file" accept=".json" id="imp" hidden></label></div>
+      <div class="muted" style="margin-top:6px">导入是合并，不会覆盖；合并前自动备份。删掉网站数据会把这台设备上的进度一起删掉（GitHub 上的那份还在）。</div>
+      ${bks.length ? `<div class="zh" style="margin-top:10px">自动备份（最近 ${bks.length} 份）</div>${bks.map(b => `<div class="line row"><span style="font-size:13px">${new Date(b.t).toLocaleString()}</span><span class="muted">${esc(b.reason)}</span><span class="sp"></span><button class="link" data-a="restore" data-v="${b.t}">${S.st.rs===b.t ? "再点一次确认恢复" : "恢复"}</button></div>`).join("")}` : ""}</div>
+    <div class="muted" style="margin:0 4px 20px">网站 v${APP_VERSION} · 内容 ${esc(S.content.version)} · 证据 ${S.content.evidence.length} 条 · 范文 ${(S.content.essays||[]).length} 篇</div>`;
+};
+function settingsChanged(){
+  S.P.settings.u = Date.now();
+  const t = Core.today(), D = S.P.days[t];
+  if(D && !Object.values(D.done||{}).some(x => x.d)) delete S.P.days[t];   // 今天还没开始：重排
+  save(); render();
+}
+A.setv = d => { const v = /^\d+$/.test(d.v) ? +d.v : d.v; S.P.settings[d.k] = v; settingsChanged(); };
+A.saveExam = () => { S.P.settings.exam = document.getElementById("exam").value || ""; settingsChanged(); toast("存好了", null, 2000); };
+A.clearExam = () => { S.P.settings.exam = ""; settingsChanged(); };
+A.retoken = () => go("setup", {again:true});
+A.pullContent = async () => { await App.refreshContent(); toast("内容已是最新", null, 2500); };
+A.export = () => {
+  const blob = new Blob([JSON.stringify(S.P, null, 1)], {type:"application/json"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `背诵进度-${Core.today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+};
+A.restore = d => {
+  const t = +d.v; if(S.st.rs !== t){ S.st.rs = t; render(); return; }
+  Store.restore(t); S.P = Store.progress(); S.st = {}; render(); toast("恢复好了（恢复前的样子也备份了）", null, 4000); App.runSync("恢复");
+};
+V.after_set = () => {
+  const f = document.getElementById("imp"); if(!f) return;
+  f.addEventListener("change", async () => {
+    try{ const data = JSON.parse(await f.files[0].text()); if(!data || !data.items) throw 0;
+      Store.backup("导入之前"); S.P = Core.merge(S.P, data); save(); render(); toast("导入好了（合并，没有覆盖）", null, 4000); }
+    catch(e){ toast("这个文件读不懂，进度没有变", null, 4000); }
+  });
+};
+
+/* ---------- 第一次打开 ---------- */
+const isLocal = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+V.setup = (a={}) => {
+  const cfg = Store.cfg();
+  return `<div style="padding:50px 6px 0;text-align:center"><div class="lab">THE ONE DAY OF THE YEAR</div><div style="font-size:30px;font-weight:300;margin:6px 0 4px">Act One</div><div class="muted">默写背诵 · 范文拆解</div></div>
+  <div class="glass card" style="margin-top:34px"><div class="zh">连上你的 GitHub 私有仓库</div><div style="font-size:14px;line-height:1.7;color:var(--ink2);margin-top:4px">卡片内容和进度存在你自己的私有仓库，别人看不到。每台设备填一次。</div>
+    <input class="field" id="repo" value="${esc(cfg.repo || DEFAULT_REPO)}" placeholder="用户名/仓库名" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
+    <input class="field" id="tok" type="password" placeholder="粘贴令牌（github_pat_…）" autocomplete="off" style="margin-top:10px">
+    <button class="btn full" data-a="connect" style="margin-top:12px">${a.again ? "换上新令牌" : "连接并取回内容 →"}</button>
+    <div id="setupMsg" class="muted" style="margin-top:10px;text-align:center">${esc(S.st.msg||"")}</div>
+    <details style="margin-top:8px;font-size:13.5px;color:var(--ink2)"><summary style="cursor:pointer;min-height:32px">怎么生成令牌？</summary><ol style="padding-left:20px;line-height:1.8">
+      <li>GitHub 右上角头像 → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token。</li>
+      <li>Repository access 选 Only select repositories，只选 <b>oneday-act1-data</b>。</li>
+      <li>Permissions → Repository permissions → Contents 选 <b>Read and write</b>。</li>
+      <li>生成后复制，粘贴到上面。电脑和 iPad 各填一次。</li></ol></details></div>
+  ${a.again ? `<button class="btn full sec" data-a="back">先不换了</button>` : ""}
+  ${isLocal() && !a.again ? `<button class="btn full sec" data-a="dev">本机测试：读本地内容（不连 GitHub）</button>` : ""}`;
+};
+A.connect = async () => {
+  const repo = document.getElementById("repo").value.trim().replace(/^https:\/\/github.com\//,"").replace(/\/$/,""), token = document.getElementById("tok").value.trim();
+  const msg = t => { const m = document.getElementById("setupMsg"); if(m) m.textContent = t; };
+  if(!/^[\w.-]+\/[\w.-]+$/.test(repo)) return msg("仓库写成 用户名/仓库名");
+  if(!token) return msg("先粘贴令牌");
+  const cfg = {repo, token};
+  msg("连接中…");
+  try{
+    const info = await Sync.testRepo(cfg);
+    if(!info.private) return msg("这个仓库是公开的。剧本原文不能放公开仓库，请换成私有仓库。");
+    msg("取内容中…");
+    const c = await Sync.pullContent(cfg);
+    Store.setCfg(cfg); Store.setContent(c); App.setContent(c);
+    msg("合并进度中…");
+    await App.runSync("第一次连接");
+    S.P = Store.progress(); S.mode = "m"; root("today"); toast("连上了 · 进度会在两台设备之间自动同步", null, 4000);
+  }catch(e){
+    msg(e.kind === "missing" ? "仓库里还没有 content.json，或者仓库名不对。" : e.message || "连不上");
+  }
+};
+A.dev = async () => {
+  try{ const r = await fetch("../工具/输出/content.json", {cache:"no-store"}); const c = await r.json();
+    Store.setCfg({dev:true}); Store.setContent(c); App.setContent(c); root("today"); }
+  catch(e){ toast("读不到本地内容（../工具/输出/content.json）", null, 4000); }
+};
+
+/* ---------- 启动 ---------- */
+V.loading = () => `<div class="glass card" style="margin-top:40px;text-align:center"><div class="lab">SYNC</div><div style="margin-top:6px">正在取另一台设备的进度…</div><div class="muted">没联网的话几秒后直接用这台设备上的</div></div>`;
+function boot(){
+  S.P = Store.progress();
+  const c = Store.content();
+  if(c){ try{ App.setContent(c); }catch(e){ console.error(e); } }
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  if(S.content && Store.cfg().token){
+    // 先拉别的设备的进度，再排今天（不然会按旧进度排，把另一台学过的又当新学）；最多等 8 秒，没网就用本机的
+    root("loading");
+    Promise.race([App.runSync("打开"), new Promise(r => setTimeout(r, 8000))]).then(() => { S.P = Store.progress(); App.reconcileDay(); root("today"); App.refreshContent(); });
+  } else root(S.content ? "today" : "setup");
+  document.addEventListener("visibilitychange", () => { if(document.visibilityState === "hidden") App.runSync("切走"); else { S.P = Store.progress(); } });
+  window.addEventListener("online", () => App.runSync("联网"));
+  window.addEventListener("offline", () => { S.sync = {state:"offline"}; App.drawTop(); });
+  if("serviceWorker" in navigator && !isLocal()) navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+App.APP_VERSION = APP_VERSION;
+boot();
+})();
