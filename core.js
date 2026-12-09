@@ -48,11 +48,19 @@ function compare(answer, typed, strict){
 /* 挖空：只挖要写的词，挑长一点的，大约四成，固定不变（同一条每次挖同样的地方） */
 function holes(text, id){
   const segs = segments(text); const idx = [];
-  segs.forEach((s,k) => { if(s.w && norm(s.w).length >= 3) idx.push(k); });
-  if(!idx.length) segs.forEach((s,k) => { if(s.w) idx.push(k); });
+  // 只挖实词（不挖 the / that / Seymour 这类），挖出来的空不挨着，约三分之一，同一条每次挖同样的地方
+  const words = []; segs.forEach((s,k) => { if(s.w) words.push(k); });
+  const STOP = new Set("the a an and or but of to in on at by for with as is are was were be been it its this that these those his her he she they them their i me my you your we our not no so than then from into who what which when how seymour act one alf dot hughie jan wacka".split(" "));
+  const ok = k => { const n = norm(segs[k].w); return n.length >= 3 && !STOP.has(n); };
   const hash = s => { let h = 2166136261; for(const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619) >>> 0; return h; };
-  const want = Math.max(1, Math.round(idx.length*0.4));
-  const pick = new Set(idx.slice().sort((a,b) => hash(id+":"+a) - hash(id+":"+b)).slice(0, want));
+  let cand = words.filter(ok); if(!cand.length) cand = words.slice();
+  const want = Math.max(1, Math.round(words.length / 3));
+  const pick = new Set(); const pos = k => words.indexOf(k);
+  for(const k of cand.slice().sort((a,b) => hash(id+":"+a) - hash(id+":"+b))){
+    if(pick.size >= want) break;
+    if([...pick].some(j => Math.abs(pos(j) - pos(k)) <= 1)) continue;
+    pick.add(k);
+  }
   return {segs, pick};
 }
 function hint(text, level){
@@ -104,7 +112,8 @@ function schedule(prev, grade, ctx){
   else if(grade === "模糊"){ p.due = addDays(day, 3); }
   else { // 记得
     if(!ctx.hint) p.st = (p.st||0) + 1;
-    if(p.st >= 2){ p.m = true; p.due = null; }
+    // 连续两次记得 = 掌握；掌握的不是不再出现，而是隔 21 天、再隔 45 天巩固一次（离考试还远，只背两次会忘）
+    if(p.st >= 2){ p.m = true; p.r = 2; p.due = addDays(day, p.st >= 3 ? 45 : 21); }
     else { p.r = 2; p.due = addDays(day, 7); }
   }
   return p;
@@ -114,15 +123,31 @@ function learned(ctx){ return {r:1, st:0, m:false, due:addDays(ctx.day, 1), n:0,
 function inExamWindow(settings, day){ if(!settings.exam) return false; const d = daysBetween(day, settings.exam); return d >= 0 && d <= EXAM_WINDOW; }
 
 /* 今天的队列：到期的复习（先“忘了”的，再按到期日）+ 新学几条。排好就存起来，中途退出接着做。 */
+/* 新学的顺序：一句主题句（或观点句）和它要用的、还没学的证据算一块，一起学；每块后面插一条 A 的句子或句式 */
+function newOrder(items, P, exclude){
+  const S = P.settings, byId = Object.fromEntries(items.map(i => [i.id, i]));
+  const fresh = it => it && !P.items[it.id] && (S.scope === "all" || it.star) && !(exclude && exclude.has(it.id));
+  const used = new Set(), blocks = [], side = [];
+  const take = (arr, it) => { if(fresh(it) && !used.has(it.id)){ used.add(it.id); arr.push(it); } };
+  items.filter(it => !it.ev && (it.pri <= 10 || it.pri === 80)).sort((a,b) => a.pri - b.pri || a.seq - b.seq).forEach(it => {
+    const blk = []; take(blk, it); if(blk.length) (it.evidence||[]).forEach(id => take(blk, byId[id])); if(blk.length) blocks.push(blk);
+  });
+  items.filter(it => it.ev).sort((a,b) => a.pri - b.pri || a.seq - b.seq).forEach(it => { const blk = []; take(blk, it); if(blk.length) blocks.push(blk); });
+  items.filter(it => !it.ev).sort((a,b) => a.pri - b.pri || a.seq - b.seq).forEach(it => take(side, it));
+  const out = []; let s = 0;
+  blocks.forEach(blk => { out.push(...blk); if(s < side.length) out.push(side[s++]); });
+  while(s < side.length) out.push(side[s++]);
+  return out;
+}
 function buildQueue(items, P, day){
   const S = P.settings, exam = inExamWindow(S, day);
   const inScope = it => S.scope === "all" || it.star;
-  const rev = items.filter(it => { const p = P.items[it.id]; return p && !p.m && p.due && p.due <= day; })
+  const rev = items.filter(it => { const p = P.items[it.id]; return p && p.due && p.due <= day; })
     .filter(it => exam || inScope(it) || P.items[it.id])
     .sort((a,b) => { const pa = P.items[a.id], pb = P.items[b.id]; return (pb.last==="忘了") - (pa.last==="忘了") || pa.due.localeCompare(pb.due) || a.seq - b.seq; });
   const examExtra = exam ? items.filter(it => { const p = P.items[it.id]; return p && !p.m && !(p.due && p.due <= day); }) : [];
   const revIds = (exam ? [...rev, ...examExtra] : rev.slice(0, S.maxReview)).map(it => ({id:it.id, k:"rev"}));
-  const fresh = items.filter(it => !P.items[it.id] && inScope(it)).sort((a,b) => a.pri - b.pri || a.seq - b.seq).slice(0, S.newPerDay);
+  const fresh = newOrder(items, P).slice(0, S.newPerDay);
   return {q:[...fresh.map(it => ({id:it.id, k:"new"})), ...revIds], done:{}, exam, u:Date.now()};
 }
 const isDone = (D, id) => !!(D && D.done && D.done[id] && D.done[id].d);
@@ -156,5 +181,5 @@ function makeupLeft(P, day){ const mon = day.slice(0,7); return MAX_MAKEUP_PER_M
 function streak(P, day){ let n = 0, d = day; if(!P.checkins[d]) d = addDays(d, -1); while(P.checkins[d]){ n++; d = addDays(d, -1); } return n; }
 
 window.Core = {DAY_START_HOUR, PASS, MAX_MAKEUP_PER_MONTH, EXAM_WINDOW, today, addDays, daysBetween, segments, norm, answerWords, compare, holes, hint,
-  buildItems, emptyProgress, schedule, learned, inExamWindow, buildQueue, isDone, merge, same, makeupLeft, streak};
+  buildItems, emptyProgress, schedule, learned, inExamWindow, buildQueue, newOrder, isDone, merge, same, makeupLeft, streak};
 })();

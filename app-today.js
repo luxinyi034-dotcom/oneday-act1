@@ -36,7 +36,10 @@ function usage(it){
   const out = []; const key = Core.answerWords(it.answer).map(Core.norm).join(" ");
   (S.content.essays||[]).forEach(es => es.paras.forEach((p, pi) => p.sentences.forEach((x, si) => {
     const byRef = it.ev && x.src.some(r => r.ref === it.ev);
-    const byText = !it.ev && key.length > 25 && !/\[/.test(it.answer) && Core.answerWords(x.t).map(Core.norm).join(" ").includes(key);
+    const sent = Core.answerWords(x.t).map(Core.norm).join(" ");
+    // 主题句在范文里常被改写：看来源标签里引的那半句（B 卡上的原话）是不是这一句的一部分
+    const fromB = !it.ev && x.src.some(r => r.kind === "B" && (() => { const f = Core.answerWords(String(r.label).split("：").slice(1).join("：")).map(Core.norm).join(" "); return f.length > 20 && key.includes(f); })());
+    const byText = !it.ev && ((key.length > 25 && !/\[/.test(it.answer) && sent.includes(key)) || fromB);
     if(byRef || byText) out.push({es, p, pi, x, si});
   })));
   return out;
@@ -132,32 +135,42 @@ V.today = () => {
   const streak = Core.streak(P(), day());
   let h = `<div class="glass card" style="padding:14px 18px"><div class="row"><span class="lab">TODAY</span><span>${D.exam ? "考前一轮 · " : ""}新学 <b>${c.n}</b> · 复习 <b>${c.r}</b> · 约 ${c.min} 分钟</span><span class="sp"></span><button class="link" data-a="cal">连续 ${streak} 天 ›</button></div>
     <div class="bar" style="margin-top:8px"><i style="width:${c.total ? c.done/c.total*100 : 100}%"></i></div>
-    <div class="muted" style="margin-top:4px">${c.done} / ${c.total}${e ? " · 中途退出，下次从这一题接着做" : ""}</div></div>`;
+    <div class="muted" style="margin-top:4px">${c.done} / ${c.total}</div></div>`;
   if(S.st.cal) return h + calHtml();
   if(!e) return h + doneHtml(D, c);
   const it = S.byId[e.id];
   if(S.st.id !== it.id) S.st = {id:it.id};
   return h + (e.k === "new" ? learnHtml(it) : reviewHtml(it));
 };
+const touch = matchMedia("(pointer:coarse)").matches;   // iPad 上不自动弹键盘（可能用 Pencil 写）
 V.after_today = () => {
   const ta = document.getElementById("ans");
-  if(ta) ta.addEventListener("input", () => { S.st.typed = ta.value; S.st.locked = true; });
+  if(ta){
+    ta.addEventListener("input", () => { S.st.typed = ta.value; S.st.locked = true; });
+    // 回车 = 对答案（Shift+回车才换行）；外接键盘和电脑上都顺手
+    ta.addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); document.querySelector('[data-a="check"]')?.click(); } });
+    if(!touch && !ta.readOnly) ta.focus();
+  }
+  const hs = [...document.querySelectorAll("[data-h]")];
+  hs.forEach((i, k) => i.addEventListener("keydown", e => { if(e.key === "Enter" && !e.isComposing){ e.preventDefault(); if(hs[k+1]) hs[k+1].focus(); else document.querySelector('[data-a="clozeCheck"]')?.click(); } }));
+  if(!touch && hs[0] && !hs[0].readOnly) hs[0].focus();
   document.querySelectorAll("[data-h]").forEach(i => i.addEventListener("input", () => { (S.st.cz = S.st.cz || {})[i.dataset.h] = i.value; S.st.locked = true; }));
 };
 
 function learnHtml(it){
   const st = S.st, ls = st.ls || 0, uses = usage(it);
-  const names = it.mode === "recall" ? ["看懂","回想","范文里看"] : ["看懂","挖空","默写","范文里看"];
+  const names = (it.mode === "recall" ? ["看懂","回想"] : ["看懂","挖空","默写"]).concat(uses.length ? ["范文里看"] : []);
   const last = names.length - 1;
   let h = `<div class="step">${names.map((x,i) => `<span class="${i===ls?"on":i<ls?"done":""}">${i+1} ${x}</span>`).join("")}</div>`;
   if(ls === 0) return h + `<div class="muted" style="margin:0 4px 8px">新学 · ${esc(it.group)}</div>` + infoHtml(it) + `<button class="btn full" data-a="ls" data-v="1">看懂了 →</button>`;
-  if(ls === last) return h + (uses.length ? usageHtml(uses) : `<div class="glass card muted">现在的范文里还没用到这一条。</div>`) + `<button class="btn full" data-a="learnDone">学完这一条 ✓</button>`;
+  if(ls === last && uses.length) return h + usageHtml(uses) + `<button class="btn full" data-a="learnDone">学完这一条 ✓</button>`;
+  const nextBtn = (lab) => ls === last ? `<button class="btn full" data-a="learnDone">学完这一条 ✓</button>` : `<button class="btn full" data-a="ls" data-v="${ls+1}">${lab}</button>`;
   if(it.mode === "recall"){
     return h + `<div class="glass card"><div class="lab">动作 · 回想</div>${promptHtml(it)}${st.shown ? `<div class="fade" style="margin-top:12px"><div class="q">${rich(it.show)}</div><div class="q s15" style="margin-top:6px">${rich(it.answer)}</div></div>` : `<button class="btn small" data-a="show" style="margin-top:12px">想好了，对照 →</button>`}</div>`
-      + (st.shown ? `<button class="btn full" data-a="ls" data-v="${ls+1}">下一步 →</button>` : "");
+      + (st.shown ? nextBtn("下一步 →") : "");
   }
-  if(ls === 1) return h + `<div class="glass card"><div class="lab">挖空</div>${promptHtml(it)}${clozeHtml(it)}</div>` + (st.czRes ? `<button class="btn full" data-a="ls" data-v="2">${st.czAll ? "下一步：整句默写 →" : "记住了，下一步 →"}</button>` : "");
-  return h + `<div class="glass card"><div class="lab">整句默写</div>${promptHtml(it)}${writeHtml(it)}</div>` + (passed() ? `<button class="btn full" data-a="ls" data-v="3">下一步 →</button>` : "");
+  if(ls === 1) return h + `<div class="glass card"><div class="lab">挖空</div>${promptHtml(it)}${clozeHtml(it)}</div>` + (st.czRes ? nextBtn(st.czAll ? "下一步：整句默写 →" : "记住了，下一步 →") : "");
+  return h + `<div class="glass card"><div class="lab">整句默写</div>${promptHtml(it)}${writeHtml(it)}</div>` + (passed() ? nextBtn("下一步 →") : "");
 }
 
 function reviewMode(it){ const p = P().items[it.id] || {r:1}; if(it.mode === "recall") return "recall"; return (p.r >= 2 || ensureDay().exam) ? "write" : "cloze"; }
@@ -214,7 +227,7 @@ A.override = () => { S.st.over = true; render(); };
 A.clozeCheck = () => { readHoles(); S.st.czRes = true; render(); };
 A.giveup = () => A.grade({v:"忘了"});
 A.learnDone = () => {
-  const id = S.st.id; if(!P().items[id]) P().items[id] = Core.learned({day:day()});   // 另一台设备已经学过的不覆盖 markDone(id); save(); S.st = {}; render(); window.scrollTo(0,0);
+  const id = S.st.id; if(!P().items[id]) P().items[id] = Core.learned({day:day()});   /* 另一台设备已经学过的不覆盖 */ markDone(id); save(); S.st = {}; render(); window.scrollTo(0,0);
 };
 A.grade = d => {
   const id = S.st.id, prev = P().items[id] ? {...P().items[id]} : null, hint = !!(S.st.hl || S.st.over);
@@ -230,7 +243,7 @@ A.grade = d => {
 };
 A.more = () => {
   const D = ensureDay(), S0 = P().settings, have = new Set(D.q.map(e => e.id));
-  const fresh = S.items.filter(it => !P().items[it.id] && !have.has(it.id) && (S0.scope === "all" || it.star)).sort((a,b) => a.pri - b.pri || a.seq - b.seq).slice(0, S0.newPerDay);
+  const fresh = Core.newOrder(S.items, P(), have).slice(0, S0.newPerDay);
   if(!fresh.length){ toast(S0.scope === "all" ? "全部都学过了" : "带星的都学过了。想学没带星的，到设置里把范围改成“全部”。", null, 6000); return; }
   D.q.push(...fresh.map(it => ({id:it.id, k:"new"}))); D.u = Date.now(); save(); render();
 };
