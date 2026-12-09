@@ -14,7 +14,7 @@ const IC = {
   list:'<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
 };
 const NAV = {m:[["today","今天","today"],["write","写一题","write"],["res","资料","res"],["set","设置","set"]], x:[["essays","范文","list"],["res","资料","res"],["set","设置","set"]]};
-const TITLES = {today:"今天", write:"写一题", res:"资料", set:"设置", essays:"范文", essay:"", ev:"证据", setup:""};
+const TITLES = {today:"今天", write:"写一题", question:"写一题", loading:"", res:"资料", set:"设置", essays:"范文", essay:"", ev:"证据", setup:""};
 
 function setContent(c){
   S.content = c; S.items = Core.buildItems(c); S.byId = Object.fromEntries(S.items.map(i => [i.id, i]));
