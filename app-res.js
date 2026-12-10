@@ -215,7 +215,22 @@ function findHtml(q){
     + ["A","B","C"].filter(c => R[c].length).map(c => `<div class="glass card fgroup" id="F-${c}"><div class="row"><b style="font-size:17px">${names[c]}</b><span class="muted">${R[c].length} 条</span></div>${group(R[c])}</div>`).join("");
 }
 A.fjump = d => document.getElementById("F-" + d.v)?.scrollIntoView({behavior:"smooth", block:"start"});
+/* 横屏两列：iPad Safari 的 CSS 多栏（column-count）配玻璃效果会画错，改成两个真列，按高度把卡片轮流放进矮的那列 */
+function splitCols(){
+  const box = document.querySelector(".cols-A,.cols-B"); if(!box || box.dataset.split) return;
+  if(window.innerWidth < 1000) return;
+  const items = [...box.children].filter(x => x.matches(".glass.card")); if(items.length < 2) return;
+  const lead = [...box.children].filter(x => !x.matches(".glass.card"));
+  const a = document.createElement("div"), b = document.createElement("div"); a.className = b.className = "col";
+  const wrap = document.createElement("div"); wrap.className = "col2"; wrap.append(a, b);
+  box.append(wrap); lead.forEach(x => box.insertBefore(x, wrap));
+  items.forEach(it => (a.offsetHeight <= b.offsetHeight ? a : b).appendChild(it));
+  box.dataset.split = "1";
+}
+let lastW = window.innerWidth;
+window.addEventListener("resize", () => { const w = window.innerWidth; if((w >= 1000) !== (lastW >= 1000) && App.cur().page === "res") App.render(); lastW = w; });
 V.after_res = () => {
+  splitCols();
   const tp = document.getElementById("top"); if(tp) document.documentElement.style.setProperty("--toph", tp.offsetHeight + "px");
   const f = document.getElementById("find"), out = document.getElementById("findOut"), body = document.getElementById("resBody");
   const run = () => { App.findQ = f.value; out.innerHTML = findHtml(f.value); body.hidden = !!f.value.trim(); };
