@@ -184,3 +184,11 @@ body.typing .nav{display:none}
 .flash{animation:flash 2.2s ease}
 @keyframes flash{0%,40%{background:var(--mist);box-shadow:0 0 0 6px var(--mist)}100%{background:transparent;box-shadow:0 0 0 6px transparent}}
 @media (prefers-reduced-motion:reduce){.flash{animation:none;outline:2px solid var(--sage)}}
+/* 进度小符号（规范 7.27） */
+.stv{display:inline-flex;align-items:center;justify-content:center;width:10px;height:10px;border-radius:50%;vertical-align:0;flex:none;margin:0 2px}
+.stv.new{box-shadow:inset 0 0 0 1.5px var(--ink3);opacity:.7}
+.stv.learn{background:var(--sage)}
+.stv.done{width:auto;height:auto;color:var(--sage-ink);font-size:12px;font-weight:700}
+.must:has(>.stv),.line:has(>.stv),.fline:has(>.stv){position:relative;padding-right:24px}
+.must>.stv,.line>.stv,.fline>.stv{position:absolute;right:2px;top:10px}
+.legend .stv{margin-right:5px}

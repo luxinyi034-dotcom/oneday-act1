@@ -76,7 +76,10 @@ A.showPlan = () => { const p = document.getElementById("plan"); if(p) S.st.plan 
 A.saveMine = () => { const id = App.cur().args.id; S.P.notes[id] = {text:document.getElementById("mine").value, u:Date.now()}; save(); App.toast("存好了", null, 2500); };
 
 /* ---------- 资料 ---------- */
-const st = (id) => S.byId[id] ? `<span class="muted" data-st="${id}" style="font-size:11.5px">${esc(App.status(id))}</span>` : "";
+/* 进度用一个小符号：○ 还没学 · ● 在学 · ✓ 已掌握（12-10 她说满屏“还没学”太丑）；完整文字放在 title 里 */
+const st = (id) => { if(!S.byId[id]) return ""; const p = S.P.items[id], t = App.status(id);
+  const k = !p ? "new" : p.m ? "done" : "learn";
+  return `<span class="stv ${k}" data-st="${id}" title="${esc(t)}" aria-label="${esc(t)}">${k === "done" ? "✓" : ""}</span>`; };
 const sline = (x, extra="") => `<div class="line"><div class="q s15">${extra}${rich(x.text)}</div>${st(x.id)}</div>`;
 V.res = () => {
   const seg = S.st.seg || App.lastSeg || "C"; App.lastSeg = seg;
@@ -87,7 +90,7 @@ V.res = () => {
   const cut = body.indexOf("<!--/chips-->");
   const chips = cut >= 0 ? body.slice(0, cut) : "", rest = cut >= 0 ? body.slice(cut) : body;
   return h + `<div class="resbar glass" id="resbar"><div class="seg">${[["A","A 通用"],["B","B 主题卡"],["C","C 证据库"]].map(([k,l]) => `<button data-a="seg" data-v="${k}" class="${seg===k?"on":""}">${l}</button>`).join("")}</div>${chips.replace('class="row wrap"', 'class="row rchips"')}</div>
-    <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span></div>` + rest + `</div>`;
+    <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span><span class="sp"></span><span><span class="stv new"></span>还没学</span><span><span class="stv learn"></span>在学</span><span><span class="stv done">✓</span>已掌握</span></div>` + rest + `</div>`;
 };
 /* ---------- 跳转（12-10）：任何地方提到 A / B / C 里的东西，都能点过去 ---------- */
 const anc = id => `<span class="anc" id="S-${id}"></span>`;
