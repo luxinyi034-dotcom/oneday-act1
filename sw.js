@@ -1,7 +1,7 @@
 // 离线：缓存网站程序（不缓存 GitHub API 的内容和进度，那些存在 localStorage 里）。
 // 程序文件“先上网取新的，取不到用缓存”，这样一发新版就能用上。
-const V = "act1-0.2.1";
-const FILES = ["./", "index.html", "tokens.css?v=0.2.1", "app.css?v=0.2.1", "core.js?v=0.2.1", "sync.js?v=0.2.1", "app-base.js?v=0.2.1", "app-today.js?v=0.2.1", "app-res.js?v=0.2.1", "app-misc.js?v=0.2.1", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
+const V = "act1-0.2.2";
+const FILES = ["./", "index.html", "tokens.css?v=0.2.2", "app.css?v=0.2.2", "core.js?v=0.2.2", "sync.js?v=0.2.2", "app-base.js?v=0.2.2", "app-today.js?v=0.2.2", "app-res.js?v=0.2.2", "app-misc.js?v=0.2.2", "manifest.webmanifest", "icon-180.png", "icon-192.png"];
 self.addEventListener("install", e => { e.waitUntil(caches.open(V).then(c => c.addAll(FILES)).then(() => self.skipWaiting())); });
 self.addEventListener("activate", e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== V).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener("fetch", e => {

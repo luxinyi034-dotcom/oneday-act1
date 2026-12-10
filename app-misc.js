@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.2.1";
+const APP_VERSION = "0.2.2";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -178,7 +178,9 @@ A.connect = async () => {
   const cfg = {repo, token};
   msg("连接中…");
   try{
-    const info = await Sync.testRepo(cfg);
+    let info;
+    try{ info = await Sync.testRepo(cfg); }
+    catch(e){ if(e.kind === "missing") return msg("令牌看不到这个仓库：检查仓库名；或者到 GitHub 编辑令牌，Repository access 选 Only select repositories 并勾上 oneday-act1-data，Contents 选 Read and write。"); throw e; }
     if(!info.private) return msg("这个仓库是公开的。剧本原文不能放公开仓库，请换成私有仓库。");
     msg("取内容中…");
     const c = await Sync.pullContent(cfg);
@@ -187,7 +189,7 @@ A.connect = async () => {
     await App.runSync("第一次连接");
     S.P = Store.progress(); S.mode = "m"; root("today"); toast("连上了 · 进度会在两台设备之间自动同步", null, 4000);
   }catch(e){
-    msg(e.kind === "missing" ? "仓库里还没有 content.json，或者仓库名不对。" : e.message || "连不上");
+    msg(e.kind === "missing" ? "能看到仓库，但里面没有 content.json（让 Claude 重新发布一次内容）。" : e.kind === "auth" ? "令牌不对或过期了，重新复制粘贴一次。" : e.message || "连不上");
   }
 };
 A.dev = async () => {
