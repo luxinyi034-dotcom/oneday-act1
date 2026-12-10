@@ -215,3 +215,32 @@ body.typing .nav{display:none}
 .findbox .field{flex:1;margin:0}
 .findx{flex:none;border:0;background:var(--surf);color:var(--sage-ink);font-weight:600;font-size:13px;border-radius:999px;padding:0 14px;min-height:40px;cursor:pointer}
 .findx[hidden]{display:none}
+/* 作文框架（12-10，规范 7.30） */
+.fwcard{cursor:pointer}
+.fwtabs{margin:0 0 12px;flex-wrap:wrap}
+.flow{display:flex;align-items:stretch;gap:8px;margin:0 0 14px}
+.fblock{flex:1;padding:10px 12px;border-radius:16px;background:var(--surf);cursor:pointer}
+.fblock.on{flex:2.2;background:var(--mist)}
+.fb-h{font-weight:700;font-size:14px;margin-bottom:6px;color:var(--sage-ink)}
+.fstep{display:inline-block;font-size:12px;padding:2px 9px;border-radius:999px;background:var(--surf-hi);margin:0 4px 4px 0;color:var(--ink2)}
+.farr{align-self:center;color:var(--ink3);font-size:18px}
+.num{display:inline-flex;flex:none;width:22px;height:22px;border-radius:50%;background:var(--sage);color:var(--on-sage);font-size:12px;font-weight:700;font-style:normal;align-items:center;justify-content:center;margin-right:8px}
+.sdo{font-size:14px;color:var(--ink2);margin:6px 0 8px;line-height:1.6}
+.fwgrid{display:grid;grid-template-columns:1fr;gap:0}
+@media (min-width:1000px){ .fwgrid{grid-template-columns:1fr 1fr;column-gap:16px;align-items:start} }
+.fwex{padding:8px 10px;border-radius:12px;background:var(--surf);margin-top:6px;cursor:pointer}
+.fwex:hover{background:var(--mist)}
+.fwul{margin:6px 0 0;padding-left:18px;font-size:14.5px;line-height:1.7}
+.brow{display:flex;gap:12px;padding:8px 6px;border-top:1px solid var(--hair);cursor:pointer;border-radius:10px}
+.brow:first-child{border-top:0}
+.brow.sel{background:var(--mist)}
+.bstep{flex:none;width:132px;font-size:12px;font-weight:700;color:var(--sage-ink);display:flex;align-items:flex-start}
+.btxt{font-size:15px;line-height:1.6}
+.chk{padding:7px 0;font-size:14px;color:var(--ink3);cursor:pointer;display:flex;gap:4px;align-items:center}
+.chk>span{display:inline-block;width:20px}
+.chk.ok{color:var(--ink)}
+.chk.ok>span{color:var(--sage-ink);font-weight:700}
+.chk .farr2{margin-left:auto;color:var(--ink3);font-weight:400}
+.fwsplit{align-items:flex-start}
+.fwsplit .l{position:static;max-height:none;overflow:visible}
+@media (min-width:901px){ .fwsplit .r{position:sticky;top:110px} }

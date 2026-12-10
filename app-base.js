@@ -15,7 +15,7 @@ const IC = {
 };
 const NAV5 = [["today","今天","today"],["write","写一题","write"],["essays","范文","list"],["res","资料","res"],["set","设置","set"]];
 const NAV = {m:NAV5, x:NAV5};   /* 12-10 起只有一套底部标签，范文放进来（不再分两种模式） */
-const TITLES = {today:"今天", write:"写一题", question:"写一题", loading:"", res:"资料", set:"设置", essays:"范文", essay:"", ev:"证据", setup:""};
+const TITLES = {today:"今天", write:"写一题", question:"写一题", loading:"", res:"资料", set:"设置", essays:"范文", fw:"作文框架", essay:"", ev:"证据", setup:""};
 
 function setContent(c){
   S.content = c; S.items = Core.buildItems(c); S.byId = Object.fromEntries(S.items.map(i => [i.id, i]));

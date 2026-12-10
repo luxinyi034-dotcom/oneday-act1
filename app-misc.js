@@ -2,14 +2,17 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.4.2";
+const APP_VERSION = "0.5.0";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
 V.essays = () => {
   const E = S.content.essays || [];
   const last = S.P.pos.last && E.find(e => e.id === S.P.pos.last.id);
-  return (last ? `<button class="btn full sec" data-a="openEssay" data-k="${last.id}" style="margin-bottom:14px">接着看：${esc(last.key)} ›</button>` : "")
+  const FW = S.content.general.framework;
+  const fwCard = FW ? `<div class="glass card fwcard" data-a="openFw"><div class="lab">先看这个 · 作文框架</div><div style="font-size:18px;font-weight:500;margin:4px 0 6px">一篇文本分析作文怎么搭</div>
+      <div class="muted">开头 3 步 → 主体段 6 步 → 结尾 3 步。每一步：做什么、句头（要背）、范文里的真实例句。</div><button class="btn small" style="margin-top:10px">看框架 →</button></div>` : "";
+  return fwCard + (last ? `<button class="btn full sec" data-a="openEssay" data-k="${last.id}" style="margin-bottom:14px">接着看：${esc(last.key)} ›</button>` : "")
     + E.map(es => `<div class="glass card"><div class="lab">${esc(es.key)} · ${es.words} WORDS</div><div style="font-size:18px;font-weight:500;margin:4px 0 6px">${esc(es.title)}</div>
       <div class="q s15">${rich(es.prompt)}</div><div style="margin-top:10px">${es.qtype.split(" + ").map(x => `<span class="chip" style="cursor:default">${esc(x)}</span>`).join("")}</div>
       <div class="muted">${esc(es.source)}</div><button class="btn small" data-a="openEssay" data-k="${es.id}" style="margin-top:10px">开始拆解 →</button></div>`).join("")
@@ -21,8 +24,9 @@ A.openEssay = d => {
   const pos = S.P.pos[es.id] || {};
   go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null)});
 };
-const LV = [["骨架句", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据句", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"]];
-const LVHINT = ["骨架句：只显示撑起这一段的句子（主题句、段尾句，开头结尾的框架句），先看这段怎么搭起来。", "+ 证据句：骨架之外，再显示交代情境的句子和引原文的证据句。", "全文：整段都显示。点任意一句，右边看它是什么、为什么这样写、从哪来。", "默写：一句一句写这一段，每句用它的作用当提示。"];
+const LV = [["骨架句", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据句", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"], ["框架", "fw"]];
+const LVORDER = [4, 0, 1, 2, 3];
+const LVHINT = ["骨架句：只显示撑起这一段的句子（主题句、段尾句，开头结尾的框架句），先看这段怎么搭起来。", "+ 证据句：骨架之外，再显示交代情境的句子和引原文的证据句。", "全文：整段都显示。点任意一句，右边看它是什么、为什么这样写、从哪来。", "默写：一句一句写这一段，每句用它的作用当提示。", "框架：这一段每一句是框架的第几步，右边勾出这一段用到了哪几步。点左边一句看它的批注，点右边一步看框架里这一步怎么写。"];
 // “第 1 段：立（承认 Dot 想限制变化）” → “第 1 段 · 立”
 const paraName = l => { const [a, b] = l.split("："); return b ? `${a} · ${b.split("（")[0]}` : a; };
 const CNAME = {T:"主题句", X:"情境 / 过渡", E:"证据", A:"分析", P:"观众 / Seymour", L:"段尾", BG:"背景", TH:"判断句", MAP:"分论点", CO:"结尾"};
@@ -32,9 +36,10 @@ V.essay = (a) => {
   const p = es.paras[st.pi], show = LV[st.lv][1];
   const head = `<div class="glass card" style="padding:12px 16px"><div class="zh">${esc(es.key)} · ${esc(es.qtype)}</div><div class="q s15" style="margin-top:2px">${rich(es.prompt)}</div><div class="muted" style="margin-top:4px">打算：${esc(es.plan)}</div></div>
     <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(paraName(x.label))}</button>`).join("")}</div><span class="sp"></span>
-      <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>
+      <div class="lv glass">${LVORDER.map(i => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${LV[i][0]}</button>`).join("")}</div></div>
     <div class="lvhint">${LVHINT[st.lv]}</div>`;
   if(show === "dict") return head + dictHtml(es, p, st.pi);
+  if(show === "fw") return head + fwParaHtml(es, p);
   const left = p.sentences.map((s,i) => (!show || show.includes(s.c)) ? `<span class="s c${s.c} ${st.si===i?"sel":""}" data-a="sent" data-v="${i}">${rich(s.t)}</span>` : `<span class="ghost" data-a="sent" data-v="${i}">${esc(s.role.split("（")[0].split("：")[0])}</span>`).join(" ");
   const ann = (s, i, open) => `<div class="ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div class="${open || st.si===i ? "aw" : "aw1"}">${esc(s.why)}</div>${open || st.si===i ? srcBtns(s) : ""}</div>`;
   const srcBtns = s => `<div>${s.src.map(x => { if(x.ref && S.EV[x.ref]) return `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>`; const t = App.srcTarget(x); return t ? `<button class="src go" data-a="goTo" data-el="${esc(t)}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`; }).join("")}</div>`;
@@ -45,6 +50,51 @@ V.essay = (a) => {
     <h3>这篇用到的证据（${used.length} 条）</h3><div class="glass card">${used.map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("")}</div>
     ${st.si != null && window.innerWidth <= 900 ? `<div class="sheet glass fade">${ann(p.sentences[st.si], st.si, true)}<button class="btn small sec" data-a="sent" data-v="-1">收起</button></div>` : ""}`;
 };
+/* ---------- 作文框架（12-10，设计稿“作文框架展示” A + B）---------- */
+const FWS = () => Object.fromEntries((S.content.general.framework || {steps:[]}).steps.map(s => [s.id, s]));
+const ZONE = {I:"开头", B:"主体", C:"结尾"};
+const ZTAB = {I:"开头", B:"主体段六步", C:"结尾"};
+function fwParaHtml(es, p){
+  const st = S.st, F = FWS(), z = (p.sentences[0].fw || "B")[0];
+  const zsteps = Object.values(F).filter(s => s.id[0] === z);
+  const cnt = id => p.sentences.filter(s => s.fw === id).length;
+  const rows = p.sentences.map((s,i) => { const f = F[s.fw] || {}; return `<div class="brow ${st.si===i?"sel":""}" data-a="sent" data-v="${i}"><span class="bstep"><i class="num">${f.n||"?"}</i>${esc(f.name||"")}</span><span class="btxt q"><span class="s c${s.c}">${rich(s.t)}</span></span></div>`; }).join("");
+  const note = st.si != null && p.sentences[st.si] ? `<div class="ann sel" style="margin-top:10px"><span class="rl c${p.sentences[st.si].c}">${st.si+1} · ${esc(p.sentences[st.si].role)}</span><div class="aw">${esc(p.sentences[st.si].why)}</div></div>` : "";
+  const nE = p.sentences.filter(s => s.c === "E").length;
+  return `<div class="split fwsplit"><div class="l glass card">${rows}</div>
+    <div class="r"><div class="glass card"><div class="lab">${ZONE[z]}${z==="B"?"段六步":"三步"} · 这一段用到</div>
+      ${zsteps.map(s => `<div class="chk ${cnt(s.id)?"ok":""}" data-a="openFw" data-tab="${ZTAB[z]}" data-step="${s.id}"><span>${cnt(s.id)?"✓":"–"}</span>${s.n} ${esc(s.name)}${cnt(s.id)>1?` <em class="muted">× ${cnt(s.id)}</em>`:""} <b class="farr2">›</b></div>`).join("")}
+      ${z==="B" ? `<div class="muted" style="margin-top:8px">证据句 ${nE} 句 · 写到观众 ${cnt("B4")} 处${cnt("B5")?"":" · 只有一条证据"}</div>` : ""}
+      ${note}</div></div></div>`;
+}
+V.fw = (a) => {
+  const F = S.content.general.framework, st = S.st;
+  if(!F) return `<div class="glass card">内容里还没有作文框架，先在设置里“重新取内容”。</div>`;
+  if(st.tab == null){ st.tab = a.tab || "主体段六步"; st.hl = a.step || null; }
+  const tabs = F.tabs.map(t => t.name);
+  const zoneOf = {开头:"开头", 主体段六步:"主体", 结尾:"结尾"}[st.tab];
+  const flow = ["开头","主体","结尾"].map(zn => { const ss = F.steps.filter(s => s.zone === zn), tn = {开头:"开头",主体:"主体段六步",结尾:"结尾"}[zn];
+    return `<div class="fblock ${zoneOf===zn?"on":""}" data-a="fwTab" data-v="${tn}"><div class="fb-h">${zn}${zn==="主体"?" × 3":""}</div>${ss.map(s => `<span class="fstep">${s.n} ${esc(s.name)}</span>`).join("")}</div>`; }).join(`<span class="farr">→</span>`);
+  const T = F.tabs.find(t => t.name === st.tab) || F.tabs[0];
+  const blocks = T.blocks.map(b => `<div class="glass card"><div class="lab">${esc(b.h)}</div><ul class="fwul">${b.lines.map(l => `<li>${rich(l)}</li>`).join("")}</ul></div>`).join("");
+  const cards = zoneOf ? F.steps.filter(s => s.zone === zoneOf).map(s => `<div class="glass card stepc ${st.hl===s.id?"flash":""}" id="F-${s.id}">
+      <div class="row"><span class="num">${s.n}</span><b style="font-size:16px">${esc(s.name)}</b></div>
+      <div class="sdo">${esc(s.do)}</div>
+      ${App.must("句头（要背）", `<div class="q s15">${rich(s.stem)}</div>`)}
+      <div class="lab" style="margin-top:10px">范文里这一步 · 点了跳到那一句</div>
+      ${s.examples.slice(0, st.more===s.id ? 9 : 2).map(x => `<div class="fwex" data-a="openEssay" data-k="${x.essay}" data-pi="${x.pi}" data-si="${x.si}"><span class="muted">${esc(x.key)}</span><div class="q s15">${rich(x.t)}</div></div>`).join("")}
+      ${s.examples.length > 2 && st.more !== s.id ? `<button class="link" data-a="fwMore" data-v="${s.id}">再看 ${s.examples.length - 2} 篇的写法</button>` : ""}</div>`).join("") : "";
+  return `<div class="muted" style="margin:0 4px 8px">依据：课标、2024–25 考试报告高分作文、老师 TEEL、Insight 范文（《作文框架拆解》PDF）· 850–1200 词</div>
+    <div class="seg glass fwtabs">${tabs.map(t => `<button data-a="fwTab" data-v="${esc(t)}" class="${st.tab===t?"on":""}">${esc(t)}</button>`).join("")}</div>
+    <div class="flow">${flow}</div>
+    ${cards ? `<div class="fwgrid">${cards}</div>` : ""}${blocks}`;
+};
+// 翻页时 go() 渲染完会回到页顶，所以晚一点再滚到那一步
+V.after_fw = () => { const h = S.st.hl; if(h) setTimeout(() => { const el = document.getElementById("F-" + h); if(el){ const y = el.getBoundingClientRect().top + window.scrollY - 90; window.scrollTo(0, y); } }, 60); };
+A.openFw = d => go("fw", {tab: d.tab, step: d.step});
+A.fwTab = d => { S.st.tab = d.v; S.st.hl = null; S.st.more = null; render(); window.scrollTo(0, 0); };
+A.fwMore = d => { S.st.more = d.v; S.st.hl = null; render(); };
+
 /* ---------- 范文默写（B1，12-10）：一句一句写，每句用它的作用当提示，和范文比对 ---------- */
 const NOAUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
 const shortRole = s => s.role.split("（")[0].split("：")[0];
