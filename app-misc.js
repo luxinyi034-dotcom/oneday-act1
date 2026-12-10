@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.2.2";
+const APP_VERSION = "0.2.3";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -71,8 +71,8 @@ function dictHtml(es, p, pi){
 const curEs = () => S.content.essays.find(e => e.id === App.cur().args.id);
 const readDw = () => { const t = document.getElementById("dw"); if(t && S.st.dw) S.st.dw.typed = t.value; };
 A.dictHint = () => { readDw(); const d = S.st.dw; d.hl = Math.min(2, (d.hl||0) + 1); render(); };
-A.dictCheck = () => { readDw(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed); render(); };
-A.dictSkip = () => { readDw(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed || ""); render(); };
+A.dictCheck = () => { readDw(); App.hideKb(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed); render(); };
+A.dictSkip = () => { readDw(); App.hideKb(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed || ""); render(); };
 A.dictRetry = () => { const d = S.st.dw; d.res = null; d.typed = ""; render(); document.getElementById("dw")?.focus(); };
 A.dictNext = () => {
   const es = curEs(), p = es.paras[S.st.pi], d = S.st.dw;

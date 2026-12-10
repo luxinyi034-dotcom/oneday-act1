@@ -146,7 +146,8 @@ V.today = () => {
 };
 /* 新学 + 复习 / 只复习：还有没学的新条目时才出现 */
 function modeSeg(D){
-  const n = pendingNew(D); if(!n && !D.revOnly) return "";
+  const n = pendingNew(D), hasRev = D.q.some(e => e.k === "rev" && S.byId[e.id]);
+  if(!D.revOnly && (!n || !hasRev)) return "";
   return `<div class="seg glass" style="margin:12px 0 0"><button data-a="revOnly" data-v="0" class="${D.revOnly?"":"on"}">新学 + 复习</button><button data-a="revOnly" data-v="1" class="${D.revOnly?"on":""}">只复习</button></div>
     ${D.revOnly ? `<div class="muted" style="margin-top:6px">今天只复习。${n} 条新的留到明天，不会丢；复习做完就算打卡。</div>` : ""}`;
 }
@@ -229,10 +230,10 @@ const readHoles = () => { document.querySelectorAll("[data-h]").forEach(i => (S.
 A.ls = d => { readTyped(); const id = S.st.id; S.st = {id, ls:+d.v}; render(); window.scrollTo(0,0); };
 A.show = () => { S.st.shown = true; render(); };
 A.hint = () => { readTyped(); S.st.hl = Math.min(2, (S.st.hl||0) + 1); render(); };
-A.check = () => { readTyped(); const it = S.byId[S.st.id]; S.st.res = Core.compare(it.answer, S.st.typed, it.kind === "短引文"); if(!S.st.res.pass) S.st.tries = (S.st.tries||0) + 1; render(); };
+A.check = () => { readTyped(); App.hideKb(); const it = S.byId[S.st.id]; S.st.res = Core.compare(it.answer, S.st.typed, it.kind === "短引文"); if(!S.st.res.pass) S.st.tries = (S.st.tries||0) + 1; render(); };
 A.retry = () => { S.st.typed = ""; S.st.res = null; render(); document.getElementById("ans")?.focus(); };
 A.override = () => { S.st.over = true; render(); };
-A.clozeCheck = () => { readHoles(); S.st.czRes = true; render(); };
+A.clozeCheck = () => { readHoles(); App.hideKb(); S.st.czRes = true; render(); };
 A.giveup = () => A.grade({v:"忘了"});
 A.learnDone = () => {
   const id = S.st.id; if(!P().items[id]) P().items[id] = Core.learned({day:day()});   /* 另一台设备已经学过的不覆盖 */ markDone(id); save(); S.st = {}; render(); window.scrollTo(0,0);

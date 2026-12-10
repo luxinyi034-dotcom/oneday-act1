@@ -130,3 +130,6 @@ select.field{appearance:none}
 }
 .sel-text{-webkit-user-select:text;user-select:text}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+
+/* iPad 打字时屏幕键盘弹出：藏起底部导航，免得浮在键盘上挡住输入框 */
+body.typing .nav{display:none}

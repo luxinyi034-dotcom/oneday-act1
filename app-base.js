@@ -116,4 +116,11 @@ A.undo = () => { const u = S.toast && S.toast.undo; S.toast = null; drawToast();
 A.sync = () => runSync("手动");
 
 window.App = {S, V, A, esc, rich, stars, IC, go, root, back, save, render, toast, runSync, refreshContent, setContent, cur, drawTop};
+/* iPad：打字时藏起底部导航；对完答案收起键盘 */
+const TOUCH = matchMedia("(pointer:coarse)").matches;
+App.hideKb = () => { if(TOUCH && document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) document.activeElement.blur(); };
+if(TOUCH){
+  document.addEventListener("focusin", e => { if(/INPUT|TEXTAREA/.test(e.target.tagName) && e.target.type !== "file") document.body.classList.add("typing"); });
+  document.addEventListener("focusout", () => setTimeout(() => { if(!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||"")) document.body.classList.remove("typing"); }, 50));
+}
 })();
