@@ -81,9 +81,13 @@ const sline = (x, extra="") => `<div class="line"><div class="q s15">${extra}${r
 V.res = () => {
   const seg = S.st.seg || App.lastSeg || "C"; App.lastSeg = seg;
   let h = `<input class="field" id="find" type="search" placeholder="搜原文、中文要点或编号（比如 tea、茶、E37）" value="${esc(App.findQ||"")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">
-    <div id="findOut"></div><div id="resBody" ${App.findQ ? "hidden" : ""}><div class="seg glass">${[["A","A 通用"],["B","B 主题卡"],["C","C 证据库"]].map(([k,l]) => `<button data-a="seg" data-v="${k}" class="${seg===k?"on":""}">${l}</button>`).join("")}</div>
-    <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span></div>`;
-  return h + (seg === "A" ? resA() : seg === "B" ? resB() : resC()) + `</div>`;
+    <div id="findOut"></div><div id="resBody" ${App.findQ ? "hidden" : ""}>`;
+  // A / B / C 切换和下面的小标签放进一条吸顶栏，往下滑也在（12-10）
+  const body = seg === "A" ? resA() : seg === "B" ? resB() : resC();
+  const cut = body.indexOf("<!--/chips-->");
+  const chips = cut >= 0 ? body.slice(0, cut) : "", rest = cut >= 0 ? body.slice(cut) : body;
+  return h + `<div class="resbar glass" id="resbar"><div class="seg">${[["A","A 通用"],["B","B 主题卡"],["C","C 证据库"]].map(([k,l]) => `<button data-a="seg" data-v="${k}" class="${seg===k?"on":""}">${l}</button>`).join("")}</div>${chips.replace('class="row wrap"', 'class="row rchips"')}</div>
+    <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span></div>` + rest + `</div>`;
 };
 /* 搜索：A / B / C 三份资料里看得到的字都搜；不分大小写；结果按 A、B、C 分组 */
 function findHtml(q){
@@ -139,19 +143,30 @@ function findHtml(q){
 }
 A.fjump = d => document.getElementById("F-" + d.v)?.scrollIntoView({behavior:"smooth", block:"start"});
 V.after_res = () => {
+  const tp = document.getElementById("top"); if(tp) document.documentElement.style.setProperty("--toph", tp.offsetHeight + "px");
   const f = document.getElementById("find"), out = document.getElementById("findOut"), body = document.getElementById("resBody");
   const run = () => { App.findQ = f.value; out.innerHTML = findHtml(f.value); body.hidden = !!f.value.trim(); };
   f.addEventListener("input", run); if(App.findQ) run();
 };
-A.jump = d => document.getElementById("A-" + d.v)?.scrollIntoView({behavior:"smooth", block:"start"});
+/* 跳到某一节：留出顶栏和吸顶栏的高度 */
+A.jump = d => { const el = document.getElementById("A-" + d.v); if(!el) return;
+  const off = (document.getElementById("top")?.offsetHeight || 0) + (document.getElementById("resbar")?.offsetHeight || 0) + 12;
+  window.scrollTo({top: el.getBoundingClientRect().top + scrollY - off, behavior:"smooth"}); };
 A.seg = d => { S.st = {seg:d.v}; App.lastSeg = d.v; render(); };
 
 function resA(){
   const G = S.content.general;
   const sec = (k, lab, body) => `<div class="glass card" id="A-${k}" style="scroll-margin-top:110px"><div class="lab">${lab}</div>${body}</div>`;
   const mk = (x, tag, body, extra) => x.stars ? must(tag, body, (extra||"") + st(x.id)) : `<div class="line">${tag ? `<span class="tag">${esc(tag)}</span>` : ""}<div class="q s15">${body}</div>${extra||""}${st(x.id)}</div>`;
-  return `<div class="row wrap" style="margin-bottom:6px">${["题型", "开头", "背景句", "段落句式", "分析三层", "结尾", "词块", "扣题口诀", "各部分多长", "要记的剧情事实"].map(k => `<button class="chip" data-a="jump" data-v="${k}">${k}</button>`).join("")}</div>`
-  + sec("题型", "题型 · 先认题再分段", G.qtypes.map(t => `<div class="line"><b>${esc(t.name)}</b> <span class="muted">${esc(t.spot)}</span><div class="q s15" style="margin-top:4px">${esc(t.example)}</div><div style="font-size:14px;margin-top:4px">主题句去哪拿：${esc(t.where)}</div>${t.note?`<div class="muted">${esc(t.note)}</div>`:""}</div>`).join("") + (G.qtype_notes.length ? look("注意", G.qtype_notes.map(esc).join("<br>")) : ""))
+  return `<div class="row wrap" style="margin-bottom:6px">${["题型", "开头", "背景句", "段落句式", "分析三层", "结尾", "词块", "扣题口诀", "各部分多长", "要记的剧情事实"].map(k => `<button class="chip" data-a="jump" data-v="${k}">${k}</button>`).join("")}</div><!--/chips-->`
+  + sec("题型", "题型 · 先认题再分段", G.qtypes.map(t => `<div class="qt">
+      <div class="qt-h">${esc(t.name)}</div>
+      <div class="qt-spot"><span class="qt-k">怎么认</span>${esc(t.spot)}</div>
+      ${look("例题", `<span class="q">${esc(t.example)}</span>`)}
+      <div class="qt-row"><span class="qt-k">主题句去哪拿</span><span>${esc(t.where)}</span></div>
+      ${t.note ? `<div class="qt-warn"><span class="qt-k">注意</span><span>${esc(t.note)}</span></div>` : ""}
+      ${(t.steps||[]).length ? `<details class="qt-steps"><summary>看三段怎么分（${t.steps.length} 步）</summary>${t.steps.map(x => `<div class="qt-step"><span class="tag">${esc(x.pos)}</span><span class="muted">${esc(x.do)}</span><div class="q s15">${esc(x.head)}</div><div class="qt-ex">${esc(x.example)}</div></div>`).join("")}</details>` : ""}
+    </div>`).join("") + (G.qtype_notes.length ? look("所有题型都要注意", G.qtype_notes.map(esc).join("<br><br>")) : ""))
   + sec("开头", "开头", G.intro.map(x => mk(x, x.part, rich(x.text), x.note ? `<div class="muted">${esc(x.note)}</div>` : "")).join(""))
   + sec("背景句", "背景句", G.context.map(x => mk(x, x.no + (x.teacher ? " · 老师原话" : ""), rich(x.text), `<div class="muted">适合：${esc(x.fits)}</div>`)).join("") + (G.context_use.length ? look("怎么用", G.context_use.map(esc).join("<br>")) : ""))
   + sec("段落句式", "段落句式", G.steps.map(s => `<div class="sstep"><b>${esc(s.step)}</b> <span class="muted">${esc(s.role)}</span></div>` + s.patterns.map(p => mk(p, "", rich(p.text))).join("")).join(""))
@@ -169,7 +184,7 @@ App.must = must; App.look = look;
 const evLinks = ids => (ids||[]).map(id => S.EV[id]).filter(Boolean).map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("");
 function resB(){
   const sub = S.st.sub || "主题";
-  let h = `<div class="row wrap" style="margin-bottom:8px">${["主题","手法","人物","对照"].map(k => `<button class="chip ${k===sub?"on":""}" data-a="sub" data-v="${k}">${k}</button>`).join("")}</div>`;
+  let h = `<div class="row wrap" style="margin-bottom:8px">${["主题","手法","人物","对照"].map(k => `<button class="chip ${k===sub?"on":""}" data-a="sub" data-v="${k}">${k}</button>`).join("")}</div><!--/chips-->`;
   const C = S.content;
   if(sub === "主题") h += C.themes.map(t => `<div class="glass card"><div class="row"><b style="font-size:17px">${esc(t.name)}</b>${stars(t.stars)}</div><div class="muted">${esc(t.en)}</div>
     ${t.views.map(v => must("观点" + (v.teacher ? " · 老师原话" : ""), rich(v.text), st(v.id))).join("")}
@@ -184,7 +199,7 @@ A.sub = d => { S.st.sub = d.v; render(); };
 function resC(){
   const f = S.st.f || "★★+", types = S.content.types;
   const list = S.content.evidence.filter(e => f === "全部" ? true : f === "★★★" ? e.stars >= 3 : f === "★★+" ? e.stars >= 2 : e.types.includes(f));
-  return `<div class="row wrap" style="margin-bottom:8px">${["★★★","★★+","全部", ...types].map(k => `<button class="chip ${k===f?"on":""}" data-a="filt" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div>
+  return `<div class="row wrap" style="margin-bottom:8px">${["★★★","★★+","全部", ...types].map(k => `<button class="chip ${k===f?"on":""}" data-a="filt" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div><!--/chips-->
     <div class="glass card"><div class="muted">${list.length} 条 · 按剧情顺序</div>${list.map(e => `<button class="item" data-a="openEv" data-v="${e.id}"><div class="row"><b>${e.no}</b><span class="muted">${e.page}</span>${stars(e.stars)}<span class="sp"></span>${st(e.id)}</div><div class="must cev"><div class="q s15">${rich(e.snip)}</div></div><div class="look cz">${esc(e.zh)}</div></button>`).join("")}</div>`;
 }
 A.filt = d => { S.st.f = d.v; render(); };

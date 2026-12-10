@@ -158,3 +158,22 @@ body.typing .nav{display:none}
 .nav button{min-width:64px}
 .must.cev{margin-top:8px}
 .look.cz{margin-top:6px;padding:4px 10px;display:inline-block}
+/* 12-10 资料页吸顶栏：A/B/C 切换 + 小标签，往下滑也在（规范 7.24） */
+.resbar{position:sticky;top:var(--toph,64px);z-index:4;padding:6px;border-radius:20px;margin-bottom:4px}
+.resbar .seg{background:none;box-shadow:none;padding:0;margin:0}
+.resbar .rchips{display:flex;gap:6px;overflow-x:auto;padding:8px 4px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.resbar .rchips::-webkit-scrollbar{display:none}
+.resbar .rchips .chip{flex:none}
+/* 题型（规范 7.25） */
+.qt{padding:16px 0;border-top:1px solid var(--hair)}
+.qt:first-of-type{border-top:0;padding-top:8px}
+.qt-h{font-size:17px;font-weight:700;color:var(--sage-ink)}
+.qt-k{display:inline-block;font-size:11.5px;font-weight:700;color:var(--ink3);margin-right:8px;letter-spacing:.03em;flex:none}
+.qt-spot{margin-top:4px;font-size:13.5px;color:var(--ink2)}
+.qt-row,.qt-warn{display:flex;align-items:baseline;margin-top:10px;font-size:14px;line-height:1.6}
+.qt-warn{color:var(--r3)}.qt-warn .qt-k{color:var(--r3)}
+.qt-steps{margin-top:10px}
+.qt-steps summary{cursor:pointer;color:var(--sage-ink);font-weight:600;font-size:13.5px;min-height:32px;display:flex;align-items:center}
+.qt-step{padding:10px 0 4px;border-top:1px dashed var(--hair)}
+.qt-step:first-of-type{border-top:0}
+.qt-ex{font-size:13.5px;color:var(--ink2);margin-top:3px;font-family:var(--quote);font-style:italic}
