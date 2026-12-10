@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.3.3";
+const APP_VERSION = "0.4.0";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -21,22 +21,29 @@ A.openEssay = d => {
   const pos = S.P.pos[es.id] || {};
   go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null)});
 };
-const LV = [["骨架", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"]];
+const LV = [["骨架句", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据句", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"]];
+const LVHINT = ["骨架句：只显示撑起这一段的句子（主题句、段尾句，开头结尾的框架句），先看这段怎么搭起来。", "+ 证据句：骨架之外，再显示交代情境的句子和引原文的证据句。", "全文：整段都显示。点任意一句，右边看它是什么、为什么这样写、从哪来。", "默写：一句一句写这一段，每句用它的作用当提示。"];
+// “第 1 段：立（承认 Dot 想限制变化）” → “第 1 段 · 立”
+const paraName = l => { const [a, b] = l.split("："); return b ? `${a} · ${b.split("（")[0]}` : a; };
+const CNAME = {T:"主题句", X:"情境 / 过渡", E:"证据", A:"分析", P:"观众 / Seymour", L:"段尾", BG:"背景", TH:"判断句", MAP:"分论点", CO:"结尾"};
 V.essay = (a) => {
   const es = S.content.essays.find(e => e.id === a.id), st = S.st;
   if(st.pi == null){ st.pi = a.pi; st.si = a.si; st.lv = (S.P.pos[es.id]||{}).lv ?? 2; }
   const p = es.paras[st.pi], show = LV[st.lv][1];
   const head = `<div class="glass card" style="padding:12px 16px"><div class="zh">${esc(es.key)} · ${esc(es.qtype)}</div><div class="q s15" style="margin-top:2px">${rich(es.prompt)}</div><div class="muted" style="margin-top:4px">打算：${esc(es.plan)}</div></div>
-    <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(x.label.split("：")[0])}</button>`).join("")}</div><span class="sp"></span>
-      <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>`;
+    <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(paraName(x.label))}</button>`).join("")}</div><span class="sp"></span>
+      <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>
+    <div class="lvhint">${LVHINT[st.lv]}</div>`;
   if(show === "dict") return head + dictHtml(es, p, st.pi);
   const left = p.sentences.map((s,i) => (!show || show.includes(s.c)) ? `<span class="s c${s.c} ${st.si===i?"sel":""}" data-a="sent" data-v="${i}">${rich(s.t)}</span>` : `<span class="ghost" data-a="sent" data-v="${i}">${esc(s.role.split("（")[0].split("：")[0])}</span>`).join(" ");
-  const ann = (s, i) => `<div class="glass ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div style="margin-top:4px">${esc(s.why)}</div>${s.src.map(x => { if(x.ref && S.EV[x.ref]) return `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>`; const t = App.srcTarget(x); return t ? `<button class="src go" data-a="goTo" data-el="${esc(t)}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`; }).join("")}</div>`;
+  const ann = (s, i, open) => `<div class="ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div class="${open || st.si===i ? "aw" : "aw1"}">${esc(s.why)}</div>${open || st.si===i ? srcBtns(s) : ""}</div>`;
+  const srcBtns = s => `<div>${s.src.map(x => { if(x.ref && S.EV[x.ref]) return `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>`; const t = App.srcTarget(x); return t ? `<button class="src go" data-a="goTo" data-el="${esc(t)}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`; }).join("")}</div>`;
   const used = [...new Set(es.paras.flatMap(pp => pp.sentences.flatMap(s => s.src.filter(x => x.ref).map(x => x.ref))))].map(id => S.EV[id]).filter(Boolean);
   return `${head}
-    <div class="split"><div class="l glass q" style="font-size:16px">${left}<div class="muted" style="font-family:var(--ui);margin-top:12px">${esc(p.label)}</div></div><div class="r">${p.sentences.map(ann).join("")}</div></div>
+    <div class="clg">${[...new Set(p.sentences.filter(s => !show || show.includes(s.c)).map(s => s.c))].map(c => `<span><i class="c${c}"></i>${CNAME[c] || c}</span>`).join("")}</div>
+    <div class="split"><div class="l glass q" style="font-size:16px">${left}<div class="muted" style="font-family:var(--ui);margin-top:12px">${esc(p.label)}</div></div><div class="r"><div class="glass card annlist">${p.sentences.map((s,i) => ann(s,i)).join("")}</div></div></div>
     <h3>这篇用到的证据（${used.length} 条）</h3><div class="glass card">${used.map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("")}</div>
-    ${st.si != null && window.innerWidth <= 900 ? `<div class="sheet glass fade">${ann(p.sentences[st.si], st.si)}<button class="btn small sec" data-a="sent" data-v="-1">收起</button></div>` : ""}`;
+    ${st.si != null && window.innerWidth <= 900 ? `<div class="sheet glass fade">${ann(p.sentences[st.si], st.si, true)}<button class="btn small sec" data-a="sent" data-v="-1">收起</button></div>` : ""}`;
 };
 /* ---------- 范文默写（B1，12-10）：一句一句写，每句用它的作用当提示，和范文比对 ---------- */
 const NOAUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';

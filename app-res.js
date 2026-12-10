@@ -90,7 +90,7 @@ V.res = () => {
   const cut = body.indexOf("<!--/chips-->");
   const chips = cut >= 0 ? body.slice(0, cut) : "", rest = cut >= 0 ? body.slice(cut) : body;
   return h + `<div class="resbar glass" id="resbar"><div class="seg">${[["A","A 通用"],["B","B 主题卡"],["C","C 证据库"]].map(([k,l]) => `<button data-a="seg" data-v="${k}" class="${seg===k?"on":""}">${l}</button>`).join("")}</div>${chips.replace('class="row wrap"', 'class="row rchips"')}</div>
-    <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span><span class="sp"></span><span><span class="stv new"></span>还没学</span><span><span class="stv learn"></span>在学</span><span><span class="stv done">✓</span>已掌握</span></div>` + rest + `</div>`;
+    <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span><span class="sp"></span><span><span class="stv new"></span>还没学</span><span><span class="stv learn"></span>在学</span><span><span class="stv done">✓</span>已掌握</span></div>` + `<div class="cols cols-${seg}">${rest}</div>` + `</div>`;
 };
 /* ---------- 跳转（12-10）：任何地方提到 A / B / C 里的东西，都能点过去 ---------- */
 const anc = id => `<span class="anc" id="S-${id}"></span>`;
@@ -273,7 +273,7 @@ function resC(){
   const f = S.st.f || "★★+", types = S.content.types;
   const list = S.content.evidence.filter(e => f === "全部" ? true : f === "★★★" ? e.stars >= 3 : f === "★★+" ? e.stars >= 2 : e.types.includes(f));
   return `<div class="row wrap" style="margin-bottom:8px">${["★★★","★★+","全部", ...types].map(k => `<button class="chip ${k===f?"on":""}" data-a="filt" data-v="${esc(k)}">${esc(k)}</button>`).join("")}</div><!--/chips-->
-    <div class="glass card"><div class="muted">${list.length} 条 · 按剧情顺序</div>${list.map(e => `<button class="item" data-a="openEv" data-v="${e.id}"><div class="row"><b>${e.no}</b><span class="muted">${e.page}</span>${stars(e.stars)}<span class="sp"></span>${st(e.id)}</div><div class="must cev"><div class="q s15">${rich(e.snip)}</div></div><div class="look cz">${esc(e.zh)}</div></button>`).join("")}</div>`;
+    <div class="glass card"><div class="muted">${list.length} 条 · 按剧情顺序</div><div class="clist">${list.map(e => `<button class="item" data-a="openEv" data-v="${e.id}"><div class="row"><b>${e.no}</b><span class="muted">${e.page}</span>${stars(e.stars)}<span class="sp"></span>${st(e.id)}</div><div class="must cev"><div class="q s15">${rich(e.snip)}</div></div><div class="look cz">${esc(e.zh)}</div></button>`).join("")}</div></div>`;
 }
 A.filt = d => { S.st.f = d.v; render(); };
 

@@ -109,11 +109,22 @@ select.field{appearance:none}
 .split{display:flex;gap:14px;align-items:flex-start}
 .split .l{flex:1.3;padding:18px 20px;position:sticky;top:110px;max-height:calc(100vh - 220px);overflow:auto}
 .split .r{flex:1}
-.s{border-radius:4px;padding:1px 1px;cursor:pointer;transition:box-shadow .15s;line-height:1.85;-webkit-user-select:text;user-select:text}
-.s.sel{box-shadow:0 0 0 2px var(--sage)}
+/* 方案 C（12-10）：柔和荧光笔——颜色连成一条，不再一块块圆角；选中加深颜色，不加边框 */
+.s{cursor:pointer;line-height:2;padding:2px 0;-webkit-box-decoration-break:clone;box-decoration-break:clone;transition:filter .15s;-webkit-user-select:text;user-select:text}
+.s.sel{filter:saturate(1.9) brightness(.92)}
+:root[data-theme="dark"] .s.sel{filter:brightness(1.45)}
 .cT{background:var(--cT)}.cX{background:var(--cX)}.cE{background:var(--cE)}.cA{background:var(--cA)}.cP{background:var(--cP)}.cL{background:var(--cL)}.cBG,.cTH,.cMAP,.cCO{background:var(--cB)}
-.ann{padding:11px 13px;margin-bottom:10px;font-size:13px;line-height:1.6;cursor:pointer;border-radius:16px}
-.ann.sel{box-shadow:0 0 0 2px var(--sage), var(--shadow)}
+.annlist{padding:6px 12px}
+.ann{padding:10px 6px;font-size:13px;line-height:1.6;cursor:pointer;border-top:1px solid var(--hair)}
+.ann:first-child{border-top:0}
+.ann.sel{background:var(--surf-lo);border-radius:12px;border-top-color:transparent;padding:12px 10px}
+.ann.sel+.ann{border-top-color:transparent}
+.ann .aw{margin-top:5px}
+.ann .aw1{margin-top:3px;color:var(--ink3);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sheet .ann{border:0;background:none;padding:0 0 10px}
+.lvhint{font-size:12.5px;color:var(--ink3);margin:-4px 6px 8px}
+.clg{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:12px;color:var(--ink2);margin:0 6px 10px}
+.clg i{display:inline-block;width:14px;height:9px;border-radius:2px;margin-right:5px;vertical-align:0}
 .ann .rl{font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px}
 .src{display:inline-flex;align-items:center;font-size:11px;color:var(--sage-ink);border:1px solid var(--moss);border-radius:999px;padding:0 9px;min-height:26px;margin:6px 6px 0 0;background:none;cursor:default}
 .src.go{cursor:pointer;background:var(--surf-lo)}
@@ -192,3 +203,11 @@ body.typing .nav{display:none}
 .must:has(>.stv),.line:has(>.stv),.fline:has(>.stv){position:relative;padding-right:24px}
 .must>.stv,.line>.stv,.fline>.stv{position:absolute;right:2px;top:10px}
 .legend .stv{margin-right:5px}
+/* 资料页横屏两列（12-10，规范 7.28）：B 主题卡和 A 各节两列排，C 列表两列 */
+@media (min-width:1000px){
+  .body.resw{max-width:1120px}
+  .cols-A,.cols-B{column-count:2;column-gap:16px}
+  .cols-A>.glass.card,.cols-B>.glass.card,.cols-A>.row,.cols-B>.row{break-inside:avoid;-webkit-column-break-inside:avoid;display:inline-block;width:100%;margin-top:0}
+  .cols-A>.row{display:flex}
+  .clist{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
+}

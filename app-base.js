@@ -99,7 +99,7 @@ function render(){
   try{ body = fn(c.args || {}); }
   catch(e){ console.error(e); body = `<div class="glass card"><b>这一页出错了</b><div class="muted">${esc(e.message)}</div><button class="btn small sec" data-a="nav" data-v="today" style="margin-top:10px">回到今天</button></div>`; }
   const wide = c.page === "essay";
-  document.getElementById("app").innerHTML = topHtml() + `<main class="body ${wide?"wide":""}">${body}</main>` + navHtml();
+  document.getElementById("app").innerHTML = topHtml() + `<main class="body ${wide?"wide":""} ${c.page==="res"?"resw":""}">${body}</main>` + navHtml();
   if(V["after_"+c.page]) V["after_"+c.page](c.args || {});
 }
 
