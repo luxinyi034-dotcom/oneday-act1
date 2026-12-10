@@ -10,10 +10,10 @@ const rightTypes = q => QT_KEYS.filter(([, f]) => f(q.qtype)).map(([n]) => n);
 
 V.write = () => {
   const notes = S.P.notes, f = App.qf || "全部";
-  const Q = S.content.questions.filter(q => f === "全部" ? true : f === "写过" ? notes[q.id] : f === "没写过" ? !notes[q.id] : rightTypes(q).includes(f));
+  const Q = S.content.questions.filter(q => f === "全部" ? true : f === "写过" ? (notes[q.id]||{}).text : f === "没写过" ? !(notes[q.id]||{}).text : rightTypes(q).includes(f));
   return `<div class="muted" style="margin:0 4px 10px">挑一道题，照三步走：认题型 → 三段打算 → 写开头判断句。不用写整篇。</div>
     <div class="row wrap" style="margin-bottom:6px">${["全部", ...QT_KEYS.map(k => k[0]), "没写过", "写过"].map(k => `<button class="chip ${k===f?"on":""}" data-a="qf" data-v="${k}">${k}</button>`).join("")}</div>
-    <div class="glass card">${Q.length ? "" : `<div class="muted">这一类没有题</div>`}${Q.map(q => `<button class="item" data-a="openQ" data-v="${q.id}"><div class="row"><span class="tag sand">${esc(q.qtype)}</span><span class="muted">${esc(q.source)}</span><span class="sp"></span>${notes[q.id] ? `<span class="tag">写过</span>` : ""}</div><div class="q s15" style="margin-top:4px">${esc(q.prompt)}</div></button>`).join("")}</div>`;
+    <div class="glass card">${Q.length ? "" : `<div class="muted">这一类没有题</div>`}${Q.map(q => `<button class="item" data-a="openQ" data-v="${q.id}"><div class="row"><span class="tag sand">${esc(q.qtype)}</span><span class="muted">${esc(q.source)}</span><span class="sp"></span>${(notes[q.id]||{}).text ? `<span class="tag">写过</span>` : ""}</div><div class="q s15" style="margin-top:4px">${esc(q.prompt)}</div></button>`).join("")}</div>`;
 };
 V.question = ({id}) => {
   const q = S.content.questions.find(x => x.id === id), st = S.st, s = st.ws || 0, right = rightTypes(q);
