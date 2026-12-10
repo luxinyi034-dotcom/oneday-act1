@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.2.3";
+const APP_VERSION = "0.2.4";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -120,7 +120,9 @@ V.set = () => {
     <div class="glass card"><div class="lab">备份</div><div class="row wrap" style="margin-top:8px"><button class="btn small sec" data-a="export">导出进度文件</button><label class="btn small sec">导入进度文件<input type="file" accept=".json" id="imp" hidden></label></div>
       <div class="muted" style="margin-top:6px">导入是合并，不会覆盖；合并前自动备份。删掉网站数据会把这台设备上的进度一起删掉（GitHub 上的那份还在）。</div>
       ${bks.length ? `<div class="zh" style="margin-top:10px">自动备份（最近 ${bks.length} 份）</div>${bks.map(b => `<div class="line row"><span style="font-size:13px">${new Date(b.t).toLocaleString()}</span><span class="muted">${esc(b.reason)}</span><span class="sp"></span><button class="link" data-a="restore" data-v="${b.t}">${S.st.rs===b.t ? "再点一次确认恢复" : "恢复"}</button></div>`).join("")}` : ""}</div>
-    <div class="muted" style="margin:0 4px 20px">网站 v${APP_VERSION} · 内容 ${esc(S.content.version)} · 证据 ${S.content.evidence.length} 条 · 范文 ${(S.content.essays||[]).length} 篇</div>`;
+    <div class="glass card"><div class="row"><div><div class="lab">版本</div><div style="margin-top:4px">网站 v${APP_VERSION}${App.latest() ? ` · <b style="color:var(--sage-ink)">有新版本 v${esc(App.latest())}</b>` : ""}</div></div><span class="sp"></span>${App.latest() ? `<button class="btn small" data-a="doUpdate" style="white-space:nowrap">更新</button>` : `<button class="btn small sec" data-a="checkUpdate">检查更新</button>`}</div>
+      <div class="muted" style="margin-top:6px">打开网站、切回来的时候会自动查；有新版本，最上面会出一条“更新”。更新前先把进度存好、同步一次，不会丢。</div></div>
+    <div class="muted" style="margin:0 4px 20px">内容 ${esc(S.content.version)} · 证据 ${S.content.evidence.length} 条 · 范文 ${(S.content.essays||[]).length} 篇</div>`;
 };
 function settingsChanged(){
   S.P.settings.u = Date.now();
@@ -215,6 +217,40 @@ function boot(){
   window.addEventListener("offline", () => { S.sync = {state:"offline"}; App.drawTop(); });
   if("serviceWorker" in navigator && !isLocal()) navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
+/* ---------- 新版本：打开、切回来、每 30 分钟查一次；有新的就在上面出一条“更新” ---------- */
+const newer = (a, b) => { const x = a.split(".").map(Number), y = b.split(".").map(Number); for(let i = 0; i < 3; i++){ if((x[i]||0) !== (y[i]||0)) return (x[i]||0) > (y[i]||0); } return false; };
+let latest = null, lastCheck = 0;
+async function checkUpdate(manual){
+  if(!manual && Date.now() - lastCheck < 60000) return;
+  lastCheck = Date.now();
+  try{
+    const r = await fetch("version.json?t=" + Date.now(), {cache:"no-store"});
+    if(!r.ok) throw 0;
+    const v = (await r.json()).version;
+    latest = v && newer(v, APP_VERSION) ? v : null;
+  }catch(e){ if(manual){ toast("查不到新版本（没联网？）", null, 3000); return; } }
+  drawUpdate();
+  if(manual && !latest) toast(`已经是最新版本 v${APP_VERSION}`, null, 3000);
+  if(App.cur().page === "set") render();
+}
+function drawUpdate(){
+  let el = document.getElementById("upd");
+  if(!latest){ if(el) el.remove(); return; }
+  if(!el){ el = document.createElement("div"); el.id = "upd"; el.className = "upd glass"; document.body.appendChild(el); }
+  el.innerHTML = `<span>有新版本 v${esc(latest)}</span><button class="btn small" data-a="doUpdate">更新</button>`;
+}
+A.checkUpdate = () => checkUpdate(true);
+A.doUpdate = async () => {
+  const el = document.getElementById("upd"); if(el) el.innerHTML = `<span>先存好进度，再更新…</span>`;
+  try{ save(); await Promise.race([App.runSync("更新前"), new Promise(r => setTimeout(r, 6000))]); }catch(e){}
+  try{ if(window.caches){ const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); } }catch(e){}
+  try{ const rg = await navigator.serviceWorker?.getRegistration(); await rg?.update(); }catch(e){}
+  location.replace(location.pathname + "?u=" + Date.now());   // 带个新参数，不用浏览器里存着的旧页面
+};
+App.latest = () => latest;
 App.APP_VERSION = APP_VERSION;
 boot();
+checkUpdate();
+document.addEventListener("visibilitychange", () => { if(document.visibilityState === "visible") checkUpdate(); });
+setInterval(() => checkUpdate(), 30 * 60000);
 })();

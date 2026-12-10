@@ -133,3 +133,5 @@ select.field{appearance:none}
 
 /* iPad 打字时屏幕键盘弹出：藏起底部导航，免得浮在键盘上挡住输入框 */
 body.typing .nav{display:none}
+/* 有新版本的提示条：顶栏下面居中，不挡底部操作 */
+.upd{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;border-radius:999px;font-size:13.5px;white-space:nowrap}
