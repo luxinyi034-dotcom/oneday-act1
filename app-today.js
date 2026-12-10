@@ -57,16 +57,16 @@ function usageHtml(list){
 function infoHtml(it){
   const e = it.ev ? S.EV[it.ev] : null;
   let h = `<div class="glass card"><div class="row"><span class="lab">${esc(it.kind)} · ${esc(it.title)}</span><span class="sp"></span>${e ? stars(e.stars) : ""}</div>`;
-  if(it.mode === "recall") h += `<div class="q" style="margin-top:6px">${rich(it.show)}</div><div class="zh" style="margin-top:8px">改写（作文里这样用）</div><div class="q s15">${rich(it.answer)}</div>`;
-  else h += `<div class="q" style="margin-top:6px">${rich(it.answer)}</div>`;
+  if(it.mode === "recall") h += `<div class="must"><div class="k">要回想 · 舞台上发生了什么（不逐字背）</div><div class="q">${rich(it.show)}</div></div><div class="must"><div class="k">改写（作文里这样用）</div><div class="q s15">${rich(it.answer)}</div></div>`;
+  else h += `<div class="must"><div class="k">要背</div><div class="q">${rich(it.answer)}</div></div>`;
   if(it.who) h += `<div class="muted" style="margin-top:4px">${esc(it.who)}</div>`;
   h += `</div>`;
   if(e){
-    h += `<div class="glass card"><div class="zh">情境</div><div class="q s15">${rich(e.context)}</div>
-      <div class="zh" style="margin-top:10px">中文要点</div><div>${esc(e.zh)}</div>
-      ${e.restate && it.mode !== "recall" ? `<div class="zh" style="margin-top:10px">舞台说明改写</div><div class="q s15">${rich(e.restate)}</div>` : ""}
-      ${Object.entries(e.analysis||{}).map(([k,v]) => `<div class="zh" style="margin-top:10px">分析 · ${esc(k)}</div><div class="q s15">${rich(v)}</div>`).join("")}
-      <div class="zh" style="margin-top:10px">为什么重要</div><div class="q s15">${rich(e.why)}</div></div>`;
+    const L = App.look;   /* 只查不背的放浅底小框（设计规范 7.22） */
+    h += `<div class="glass card"><div class="lab">只查不背</div>${L("中文要点", esc(e.zh))}${L("情境", rich(e.context))}
+      ${e.restate && it.mode !== "recall" ? L("舞台说明改写", rich(e.restate)) : ""}
+      ${Object.entries(e.analysis||{}).length ? L("", Object.entries(e.analysis).map(([k,v]) => `<span class="k">分析 · ${esc(k)}</span>${rich(v)}`).join(`<div style="height:8px"></div>`)) : ""}
+      ${L("为什么重要", rich(e.why))}</div>`;
   } else {
     h += `<div class="glass card"><div class="zh">${esc(it.group)}</div><div style="margin-top:4px">${esc(it.cue)}</div>
       ${(it.evidence||[]).map(id => S.EV[id]).filter(Boolean).map(x => `<div class="line"><span class="tag">${x.no}</span><span class="muted">${x.page}</span><div class="q s15">${rich(x.snip)}</div></div>`).join("")}</div>`;

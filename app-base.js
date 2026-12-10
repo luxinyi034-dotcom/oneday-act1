@@ -13,7 +13,8 @@ const IC = {
   set:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
   list:'<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
 };
-const NAV = {m:[["today","今天","today"],["write","写一题","write"],["res","资料","res"],["set","设置","set"]], x:[["essays","范文","list"],["res","资料","res"],["set","设置","set"]]};
+const NAV5 = [["today","今天","today"],["write","写一题","write"],["essays","范文","list"],["res","资料","res"],["set","设置","set"]];
+const NAV = {m:NAV5, x:NAV5};   /* 12-10 起只有一套底部标签，范文放进来（不再分两种模式） */
 const TITLES = {today:"今天", write:"写一题", question:"写一题", loading:"", res:"资料", set:"设置", essays:"范文", essay:"", ev:"证据", setup:""};
 
 function setContent(c){
@@ -81,9 +82,8 @@ function topHtml(){
   if(p === "setup") return "";
   const [cls, txt] = syncLabel();
   const title = p === "essay" ? esc(c.args.title || "") : p === "ev" ? esc(c.args.title || "证据") : (TITLES[p] ?? "");
-  const left = S.stack.length > 1 ? `<button class="back" data-a="back">‹ 返回</button>` : `<div class="hello">Act One · ${S.mode === "x" ? "范文拆解" : "默写背诵"}</div>`;
+  const left = S.stack.length > 1 ? `<button class="back" data-a="back">‹ 返回</button>` : `<div class="hello">Act One · 第一幕背诵</div>`;
   return `<div class="top" id="top"><div>${left}<div class="title">${title}</div></div><div class="topr">
-    <div class="mode glass"><button data-a="mode" data-v="m" class="${S.mode==="m"?"on":""}">默写背诵</button><button data-a="mode" data-v="x" class="${S.mode==="x"?"on":""}">范文拆解</button></div>
     <button class="sync ${cls}" data-a="nav" data-v="set"><i></i>${txt}</button></div></div>`;
 }
 function drawTop(){ const t = document.getElementById("top"); if(t) t.outerHTML = topHtml(); }
@@ -110,7 +110,7 @@ document.addEventListener("click", e => {
   e.preventDefault(); fn(b.dataset, b, e);
 });
 A.back = () => back();
-A.nav = d => { const p = d.v; root(p); };
+A.nav = d => { const p = d.v; S.mode = p === "essays" ? "x" : "m"; root(p); };
 A.mode = d => { S.mode = d.v; root(d.v === "x" ? "essays" : "today"); };
 A.undo = () => { const u = S.toast && S.toast.undo; S.toast = null; drawToast(); if(u) u(); };
 A.sync = () => runSync("手动");
