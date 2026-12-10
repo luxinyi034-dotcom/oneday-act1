@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.5.0";
+const APP_VERSION = "0.5.1";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -22,7 +22,8 @@ A.openEssay = d => {
   const es = S.content.essays.find(e => e.id === d.k); if(!es) return;
   if(S.mode !== "x"){ S.mode = "x"; S.stack = [{page:"essays", args:{}}]; }
   const pos = S.P.pos[es.id] || {};
-  go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null)});
+  // 从框架页点例句进来（带 si）时用“全文”档，保证那一句看得到
+  go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null), lv: d.si != null ? 2 : null});
 };
 const LV = [["骨架句", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据句", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"], ["框架", "fw"]];
 const LVORDER = [4, 0, 1, 2, 3];
@@ -32,7 +33,7 @@ const paraName = l => { const [a, b] = l.split("："); return b ? `${a} · ${b.s
 const CNAME = {T:"主题句", X:"情境 / 过渡", E:"证据", A:"分析", P:"观众 / Seymour", L:"段尾", BG:"背景", TH:"判断句", MAP:"分论点", CO:"结尾"};
 V.essay = (a) => {
   const es = S.content.essays.find(e => e.id === a.id), st = S.st;
-  if(st.pi == null){ st.pi = a.pi; st.si = a.si; st.lv = (S.P.pos[es.id]||{}).lv ?? 2; }
+  if(st.pi == null){ st.pi = a.pi; st.si = a.si; st.lv = a.lv ?? (S.P.pos[es.id]||{}).lv ?? 2; }
   const p = es.paras[st.pi], show = LV[st.lv][1];
   const head = `<div class="glass card" style="padding:12px 16px"><div class="zh">${esc(es.key)} · ${esc(es.qtype)}</div><div class="q s15" style="margin-top:2px">${rich(es.prompt)}</div><div class="muted" style="margin-top:4px">打算：${esc(es.plan)}</div></div>
     <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(paraName(x.label))}</button>`).join("")}</div><span class="sp"></span>
@@ -59,13 +60,16 @@ function fwParaHtml(es, p){
   const zsteps = Object.values(F).filter(s => s.id[0] === z);
   const cnt = id => p.sentences.filter(s => s.fw === id).length;
   const rows = p.sentences.map((s,i) => { const f = F[s.fw] || {}; return `<div class="brow ${st.si===i?"sel":""}" data-a="sent" data-v="${i}"><span class="bstep"><i class="num">${f.n||"?"}</i>${esc(f.name||"")}</span><span class="btxt q"><span class="s c${s.c}">${rich(s.t)}</span></span></div>`; }).join("");
-  const note = st.si != null && p.sentences[st.si] ? `<div class="ann sel" style="margin-top:10px"><span class="rl c${p.sentences[st.si].c}">${st.si+1} · ${esc(p.sentences[st.si].role)}</span><div class="aw">${esc(p.sentences[st.si].why)}</div></div>` : "";
+  const sx = st.si != null && p.sentences[st.si], narrow = window.innerWidth <= 900;
+  const noteIn = sx ? `<span class="rl c${sx.c}">${st.si+1} · ${esc(sx.role)}</span><div class="aw">${esc(sx.why)}</div>` : "";
+  const note = sx && !narrow ? `<div class="ann sel" style="margin-top:10px">${noteIn}</div>` : "";
+  const sheet = sx && narrow ? `<div class="sheet glass fade"><div class="ann sel">${noteIn}</div><button class="btn small sec" data-a="sent" data-v="-1">收起</button></div>` : "";
   const nE = p.sentences.filter(s => s.c === "E").length;
   return `<div class="split fwsplit"><div class="l glass card">${rows}</div>
     <div class="r"><div class="glass card"><div class="lab">${ZONE[z]}${z==="B"?"段六步":"三步"} · 这一段用到</div>
       ${zsteps.map(s => `<div class="chk ${cnt(s.id)?"ok":""}" data-a="openFw" data-tab="${ZTAB[z]}" data-step="${s.id}"><span>${cnt(s.id)?"✓":"–"}</span>${s.n} ${esc(s.name)}${cnt(s.id)>1?` <em class="muted">× ${cnt(s.id)}</em>`:""} <b class="farr2">›</b></div>`).join("")}
       ${z==="B" ? `<div class="muted" style="margin-top:8px">证据句 ${nE} 句 · 写到观众 ${cnt("B4")} 处${cnt("B5")?"":" · 只有一条证据"}</div>` : ""}
-      ${note}</div></div></div>`;
+      ${note}</div></div></div>${sheet}`;
 }
 V.fw = (a) => {
   const F = S.content.general.framework, st = S.st;
