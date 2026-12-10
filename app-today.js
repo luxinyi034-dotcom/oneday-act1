@@ -68,7 +68,7 @@ function infoHtml(it){
       ${Object.entries(e.analysis||{}).length ? L("", Object.entries(e.analysis).map(([k,v]) => `<span class="k">分析 · ${esc(k)}</span>${rich(v)}`).join(`<div style="height:8px"></div>`)) : ""}
       ${L("为什么重要", rich(e.why))}</div>`;
   } else {
-    h += `<div class="glass card"><div class="zh">${esc(it.group)}</div><div style="margin-top:4px">${esc(it.cue)}</div>
+    h += `<div class="glass card"><div class="row"><span class="zh">${esc(it.group)}</span><span class="sp"></span><button class="link" data-a="goTo" data-el="S-${it.id}">在资料里看 ›</button></div><div style="margin-top:4px">${esc(it.cue)}</div>
       ${(it.evidence||[]).map(id => S.EV[id]).filter(Boolean).map(x => `<div class="line"><span class="tag">${x.no}</span><span class="muted">${x.page}</span><div class="q s15">${rich(x.snip)}</div></div>`).join("")}</div>`;
   }
   return h;

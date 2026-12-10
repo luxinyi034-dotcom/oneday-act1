@@ -76,7 +76,7 @@ A.showPlan = () => { const p = document.getElementById("plan"); if(p) S.st.plan 
 A.saveMine = () => { const id = App.cur().args.id; S.P.notes[id] = {text:document.getElementById("mine").value, u:Date.now()}; save(); App.toast("存好了", null, 2500); };
 
 /* ---------- 资料 ---------- */
-const st = (id) => S.byId[id] ? `<span class="muted" style="font-size:11.5px">${esc(App.status(id))}</span>` : "";
+const st = (id) => S.byId[id] ? `<span class="muted" data-st="${id}" style="font-size:11.5px">${esc(App.status(id))}</span>` : "";
 const sline = (x, extra="") => `<div class="line"><div class="q s15">${extra}${rich(x.text)}</div>${st(x.id)}</div>`;
 V.res = () => {
   const seg = S.st.seg || App.lastSeg || "C"; App.lastSeg = seg;
@@ -89,6 +89,76 @@ V.res = () => {
   return h + `<div class="resbar glass" id="resbar"><div class="seg">${[["A","A 通用"],["B","B 主题卡"],["C","C 证据库"]].map(([k,l]) => `<button data-a="seg" data-v="${k}" class="${seg===k?"on":""}">${l}</button>`).join("")}</div>${chips.replace('class="row wrap"', 'class="row rchips"')}</div>
     <div class="legend"><span><i class="lg-must"></i>要背</span><span><i class="lg-look"></i>只查不背</span></div>` + rest + `</div>`;
 };
+/* ---------- 跳转（12-10）：任何地方提到 A / B / C 里的东西，都能点过去 ---------- */
+const anc = id => `<span class="anc" id="S-${id}"></span>`;
+const SECS = {"题型":"题型", "开头":"开头", "背景句":"背景句", "段落句式":"段落句式", "分析三层":"分析三层", "结尾":"结尾", "词块":"词块", "扣题口诀":"扣题口诀", "各部分多长":"各部分多长", "剧情事实":"要记的剧情事实"};
+// 页面元素 id → 它在资料页哪一格（A / B 的哪个小类）
+function placeOf(el){
+  if(el.startsWith("A-")) return {seg:"A"};
+  if(el.startsWith("T-")) return {seg:"B", sub:"主题"};
+  if(el.startsWith("K-")) return {seg:"B", sub:"手法"};
+  if(el.startsWith("R-")) return {seg:"B", sub:"人物"};
+  if(el.startsWith("P-")) return {seg:"B", sub:"对照"};
+  if(el.startsWith("S-")){
+    const id = el.slice(2), C = S.content, G = C.general;
+    if(C.themes.some(t => t.views.some(v => v.id === id) || t.sentences.some(x => x.id === id))) return {seg:"B", sub:"主题"};
+    if(C.tech.some(t => t.sentences.some(x => x.id === id))) return {seg:"B", sub:"手法"};
+    if(C.characters.some(c => c.sentences.some(x => x.id === id))) return {seg:"B", sub:"人物"};
+    return {seg:"A"};
+  }
+  return {seg:"C"};
+}
+function findTarget(cat, sub, html){
+  const i = html.indexOf('data-st="'); if(i >= 0) return "S-" + html.slice(i + 9, html.indexOf('"', i + 9));
+  if(cat === "A") return "A-" + (SECS[sub] || sub);
+  const [kind, name] = sub.split(" · "), C = S.content;
+  if(kind === "主题") return "T-" + (C.themes.find(t => t.name === name) || {}).short;
+  if(kind === "手法") return "K-" + C.tech.findIndex(t => t.name === name);
+  if(kind === "人物") return "R-" + name;
+  if(kind === "对照") return "P-" + C.pairs.findIndex(p => p.name === name);
+  return "";
+}
+A.goTo = d => {
+  const el = d.el; if(!el) return;
+  const pl = placeOf(el);
+  App.findQ = ""; S.mode = "m";
+  App.root("res"); S.st = {seg: pl.seg, sub: pl.sub}; App.lastSeg = pl.seg; App.render();
+  setTimeout(() => {
+    const t = document.getElementById(el); if(!t) return;
+    const box = t.closest(".must,.line,.qt,.look") || t.closest(".card") || t;
+    const off = (document.getElementById("top")?.offsetHeight || 0) + (document.getElementById("resbar")?.offsetHeight || 0) + 16;
+    window.scrollTo({top: box.getBoundingClientRect().top + scrollY - off, behavior: "smooth"});
+    box.classList.add("flash"); setTimeout(() => box.classList.remove("flash"), 2200);
+  }, 60);
+};
+App.goTo = A.goTo;
+// “B1 · B2 · B6”这样的背景句编号变成能点的
+const bgLinks = txt => esc(txt).replace(/B\d+/g, no => { const x = S.content.general.context.find(c => c.no === no); return x ? `<button class="src go" data-a="goTo" data-el="S-${x.id}">${no}</button>` : no; });
+// 范文来源（A / B 的说明文字）→ 资料页的位置
+App.srcTarget = x => {
+  const C = S.content, G = C.general, L = x.label || "";
+  if(x.kind === "A"){
+    const m = L.match(/背景句\s*(B\d+)/); if(m){ const c = G.context.find(c => c.no === m[1]); if(c) return "S-" + c.id; }
+    for(const [k, sec] of [["开头","开头"],["题型","题型"],["分析三层","分析三层"],["结尾","结尾"],["扣题","扣题口诀"],["连接词","词块"],["段尾句式","段落句式"],["第二条证据句式","段落句式"],["句式","段落句式"]]) if(L.startsWith(k)) return "A-" + sec;
+    return "";
+  }
+  if(x.kind === "B"){
+    const ch = C.characters.find(c => L.startsWith("人物页 " + c.name));
+    if(ch){ const n = "①②③④⑤".indexOf((L.match(/[①②③④⑤]/)||[""])[0]); return ch.sentences[n] ? "S-" + ch.sentences[n].id : "R-" + ch.name; }
+    const th = C.themes.find(t => L.startsWith(t.short));
+    if(th){ const tail = (L.split("：")[1] || "").trim(); const s = th.sentences.find(x => tail && x.text.includes(tail.replace(/…$/, "").slice(0, 30))); return s ? "S-" + s.id : "T-" + th.short; }
+  }
+  return "";
+};
+// 某条证据被 B 的哪些句子用到
+App.usedInB = id => {
+  const C = S.content, out = [];
+  C.themes.forEach(t => t.sentences.forEach(s => (s.evidence||[]).includes(id) && out.push({lab:`主题 · ${t.name} · ${s.role}`, s})));
+  C.tech.forEach(t => t.sentences.forEach(s => (s.evidence||[]).includes(id) && out.push({lab:`手法 · ${t.name}`, s})));
+  C.characters.forEach(c => c.sentences.forEach((s,i) => (s.evidence||[]).includes(id) && out.push({lab:`人物 · ${c.name} ${"①②③④⑤"[i]||""}`, s})));
+  return out;
+};
+
 /* 搜索：A / B / C 三份资料里看得到的字都搜；不分大小写；结果按 A、B、C 分组 */
 function findHtml(q){
   const n = s => String(s||"").toLowerCase().replace(/[‘’]/g,"'").replace(/[*_`]/g,"");
@@ -99,7 +169,7 @@ function findHtml(q){
   const run = loose => {
     const hit = (...xs) => xs.some(x => (wre && !loose) ? wre.test(n(x)) : n(x).includes(k));
     const C = S.content, G = C.general, R = {A:[], B:[], C:[]};
-    const add = (cat, sub, html) => R[cat].push({sub, html});
+    const add = (cat, sub, html) => R[cat].push({sub, html: cat === "C" ? html : `<div class="fgo" data-a="goTo" data-el="${esc(findTarget(cat, sub, html))}">${html}<span class="fgo-arr">在资料里看 ›</span></div>`});
     const line = (tag, body, extra) => `<div class="fline">${tag ? `<span class="tag">${esc(tag)}</span>` : ""}<div class="q s15">${body}</div>${extra||""}</div>`;
     // A 通用
     G.qtypes.forEach(t => { if(hit(t.name, t.spot, t.example, t.where, t.note)) add("A", "题型", line(t.name, esc(t.example), `<div class="muted">主题句去哪拿：${esc(t.where)}</div>`)); });
@@ -157,7 +227,7 @@ A.seg = d => { S.st = {seg:d.v}; App.lastSeg = d.v; render(); };
 function resA(){
   const G = S.content.general;
   const sec = (k, lab, body) => `<div class="glass card" id="A-${k}" style="scroll-margin-top:110px"><div class="lab">${lab}</div>${body}</div>`;
-  const mk = (x, tag, body, extra) => x.stars ? must(tag, body, (extra||"") + st(x.id)) : `<div class="line">${tag ? `<span class="tag">${esc(tag)}</span>` : ""}<div class="q s15">${body}</div>${extra||""}${st(x.id)}</div>`;
+  const mk = (x, tag, body, extra) => x.stars ? must(tag, body, (extra||"") + anc(x.id) + st(x.id)) : `<div class="line">${tag ? `<span class="tag">${esc(tag)}</span>` : ""}<div class="q s15">${body}</div>${extra||""}${anc(x.id)}${st(x.id)}</div>`;
   return `<div class="row wrap" style="margin-bottom:6px">${["题型", "开头", "背景句", "段落句式", "分析三层", "结尾", "词块", "扣题口诀", "各部分多长", "要记的剧情事实"].map(k => `<button class="chip" data-a="jump" data-v="${k}">${k}</button>`).join("")}</div><!--/chips-->`
   + sec("题型", "题型 · 先认题再分段", G.qtypes.map(t => `<div class="qt">
       <div class="qt-h">${esc(t.name)}</div>
@@ -186,13 +256,13 @@ function resB(){
   const sub = S.st.sub || "主题";
   let h = `<div class="row wrap" style="margin-bottom:8px">${["主题","手法","人物","对照"].map(k => `<button class="chip ${k===sub?"on":""}" data-a="sub" data-v="${k}">${k}</button>`).join("")}</div><!--/chips-->`;
   const C = S.content;
-  if(sub === "主题") h += C.themes.map(t => `<div class="glass card"><div class="row"><b style="font-size:17px">${esc(t.name)}</b>${stars(t.stars)}</div><div class="muted">${esc(t.en)}</div>
-    ${t.views.map(v => must("观点" + (v.teacher ? " · 老师原话" : ""), rich(v.text), st(v.id))).join("")}
-    ${t.sentences.map(s => must(`<span class="tag r${s.role}">${esc(s.role)}</span>主题句`, rich(s.text), st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, s.role)).join("")}
-    ${look("关键词", esc(t.keywords))}${look("背景句 · 常考题目", esc(t.background) + " ｜ " + esc(t.questions))}</div>`).join("");
-  if(sub === "手法") h += C.tech.map(t => `<div class="glass card"><b>${esc(t.name)}</b> <span class="muted">${esc(t.en)}</span>${t.sentences.map(s => must("", rich(s.text), st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`)).join("")}</div>`).join("");
-  if(sub === "人物") h += C.characters.map(c => `<div class="glass card"><b style="font-size:17px">${esc(c.name)}</b>${c.teacher || c.angle ? look("老师怎么说 · 角度", rich(c.teacher||"") + (c.angle ? `<br>${esc(c.angle)}` : "")) : ""}${c.sentences.map((s,i) => must(`<span class="tag">${"①②③④⑤"[i]||""}</span>`, rich(s.text), st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`)).join("")}</div>`).join("");
-  if(sub === "对照") h += C.pairs.map(p => `<div class="glass card"><b>${esc(p.name)}</b>${must("对照的观点", rich(p.thesis))}${p.rows.map(r => `<div class="line"><div style="font-size:14px">${esc(r.point)}</div><div class="evs">${evLinks([r.a, r.b])}</div></div>`).join("")}</div>`).join("");
+  if(sub === "主题") h += C.themes.map(t => `<div class="glass card" id="T-${esc(t.short)}"><div class="row"><b style="font-size:17px">${esc(t.name)}</b>${stars(t.stars)}</div><div class="muted">${esc(t.en)}</div>
+    ${t.views.map(v => must("观点" + (v.teacher ? " · 老师原话" : ""), rich(v.text), anc(v.id) + st(v.id))).join("")}
+    ${t.sentences.map(s => must(`<span class="tag r${s.role}">${esc(s.role)}</span>主题句`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, s.role)).join("")}
+    ${look("关键词", esc(t.keywords))}${look("背景句 · 常考题目", bgLinks(t.background) + " ｜ " + esc(t.questions))}</div>`).join("");
+  if(sub === "手法") h += C.tech.map((t, ti) => `<div class="glass card" id="K-${ti}"><b>${esc(t.name)}</b> <span class="muted">${esc(t.en)}</span>${t.sentences.map(s => must("", rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`)).join("")}</div>`).join("");
+  if(sub === "人物") h += C.characters.map(c => `<div class="glass card" id="R-${esc(c.name)}"><b style="font-size:17px">${esc(c.name)}</b>${c.teacher || c.angle ? look("老师怎么说 · 角度", rich(c.teacher||"") + (c.angle ? `<br>${esc(c.angle)}` : "")) : ""}${c.sentences.map((s,i) => must(`<span class="tag">${"①②③④⑤"[i]||""}</span>`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`)).join("")}</div>`).join("");
+  if(sub === "对照") h += C.pairs.map((p, pi) => `<div class="glass card" id="P-${pi}"><b>${esc(p.name)}</b>${must("对照的观点", rich(p.thesis))}${p.rows.map(r => `<div class="line"><div style="font-size:14px">${esc(r.point)}</div><div class="evs">${evLinks([r.a, r.b])}</div></div>`).join("")}</div>`).join("");
   return h;
 }
 A.sub = d => { S.st.sub = d.v; render(); };
@@ -210,6 +280,8 @@ V.ev = ({id}) => {
   const e = S.EV[id], it = S.byId[id];
   const uses = App.usage(it);
   return App.infoHtml(it) + `<div class="glass card"><div class="row"><span class="zh">进度：${esc(App.status(id))}</span><span class="sp"></span>${e.types.map(t => `<span class="tag sand">${esc(t)}</span>`).join("")}</div></div>`
+    + (() => { const b = App.usedInB(id), pr = S.content.pairs.map((p, pi) => ({p, pi})).filter(({p}) => p.rows.some(r => r.a === id || r.b === id));
+        return b.length || pr.length ? `<h3>主题卡里用到这一条（${b.length + pr.length} 处）</h3><div class="glass card">${b.map(({lab, s}) => `<button class="item" data-a="goTo" data-el="S-${s.id}"><div class="zh">${esc(lab)}</div><div class="q s15">${rich(s.text)}</div><span class="fgo-arr">在主题卡里看 ›</span></button>`).join("")}${pr.map(({p, pi}) => `<button class="item" data-a="goTo" data-el="P-${pi}"><div class="zh">对照 · ${esc(p.name)}</div><div class="q s15">${rich(p.thesis)}</div><span class="fgo-arr">在主题卡里看 ›</span></button>`).join("")}</div>` : ""; })()
     + (uses.length ? `<h3>在范文里怎么用的（${uses.length} 处）</h3>` + usageList(uses) : `<div class="muted" style="margin:0 4px">现在的范文里还没用到这一条。</div>`);
 };
 function usageList(uses){

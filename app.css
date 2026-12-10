@@ -177,3 +177,10 @@ body.typing .nav{display:none}
 .qt-step{padding:10px 0 4px;border-top:1px dashed var(--hair)}
 .qt-step:first-of-type{border-top:0}
 .qt-ex{font-size:13.5px;color:var(--ink2);margin-top:3px;font-family:var(--quote);font-style:italic}
+/* 跳转（12-10，规范 7.26） */
+.anc{display:none}
+.fgo{cursor:pointer;position:relative}
+.fgo-arr{display:block;text-align:right;font-size:12px;color:var(--sage-ink);font-weight:600;margin-top:2px}
+.flash{animation:flash 2.2s ease}
+@keyframes flash{0%,40%{background:var(--mist);box-shadow:0 0 0 6px var(--mist)}100%{background:transparent;box-shadow:0 0 0 6px transparent}}
+@media (prefers-reduced-motion:reduce){.flash{animation:none;outline:2px solid var(--sage)}}

@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.3.1";
+const APP_VERSION = "0.3.2";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -31,7 +31,7 @@ V.essay = (a) => {
       <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>`;
   if(show === "dict") return head + dictHtml(es, p, st.pi);
   const left = p.sentences.map((s,i) => (!show || show.includes(s.c)) ? `<span class="s c${s.c} ${st.si===i?"sel":""}" data-a="sent" data-v="${i}">${rich(s.t)}</span>` : `<span class="ghost" data-a="sent" data-v="${i}">${esc(s.role.split("（")[0].split("：")[0])}</span>`).join(" ");
-  const ann = (s, i) => `<div class="glass ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div style="margin-top:4px">${esc(s.why)}</div>${s.src.map(x => x.ref && S.EV[x.ref] ? `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`).join("")}</div>`;
+  const ann = (s, i) => `<div class="glass ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div style="margin-top:4px">${esc(s.why)}</div>${s.src.map(x => { if(x.ref && S.EV[x.ref]) return `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>`; const t = App.srcTarget(x); return t ? `<button class="src go" data-a="goTo" data-el="${esc(t)}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`; }).join("")}</div>`;
   const used = [...new Set(es.paras.flatMap(pp => pp.sentences.flatMap(s => s.src.filter(x => x.ref).map(x => x.ref))))].map(id => S.EV[id]).filter(Boolean);
   return `${head}
     <div class="split"><div class="l glass q" style="font-size:16px">${left}<div class="muted" style="font-family:var(--ui);margin-top:12px">${esc(p.label)}</div></div><div class="r">${p.sentences.map(ann).join("")}</div></div>
