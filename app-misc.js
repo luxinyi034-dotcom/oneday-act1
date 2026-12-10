@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.2.0";
+const APP_VERSION = "0.2.1";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -157,6 +157,7 @@ V.setup = (a={}) => {
   const cfg = Store.cfg();
   return `<div style="padding:50px 6px 0;text-align:center"><div class="lab">THE ONE DAY OF THE YEAR</div><div style="font-size:30px;font-weight:300;margin:6px 0 4px">Act One</div><div class="muted">默写背诵 · 范文拆解</div></div>
   <div class="glass card" style="margin-top:34px"><div class="zh">连上你的 GitHub 私有仓库</div><div style="font-size:14px;line-height:1.7;color:var(--ink2);margin-top:4px">卡片内容和进度存在你自己的私有仓库，别人看不到。每台设备填一次。</div>
+    ${/iPad|Macintosh/.test(navigator.userAgent) && "ontouchend" in document && !navigator.standalone ? `<div class="answerbox" style="margin-top:12px;font-size:13.5px;line-height:1.7">iPad 上先别填：点 Safari 的分享按钮 → <b>添加到主屏幕</b>，以后都从主屏幕的图标打开，在那里填令牌。Safari 里和主屏幕图标里的进度是分开存的，在这里填了，图标里还要再填一次。</div>` : ""}
     <input class="field" id="repo" value="${esc(cfg.repo || DEFAULT_REPO)}" placeholder="用户名/仓库名" autocapitalize="off" autocorrect="off" spellcheck="false" style="margin-top:12px">
     <input class="field" id="tok" type="password" placeholder="粘贴令牌（github_pat_…）" autocomplete="off" style="margin-top:10px">
     <button class="btn full" data-a="connect" style="margin-top:12px">${a.again ? "换上新令牌" : "连接并取回内容 →"}</button>
