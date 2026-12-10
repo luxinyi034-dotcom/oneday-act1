@@ -12,9 +12,11 @@ function ensureDay(){
   if(!D){ D = Core.buildQueue(S.items, P(), d); P().days[d] = D; save(); }
   return D;
 }
-function current(D){ return D.q.find(e => S.byId[e.id] && !Core.isDone(D, e.id)); }
+const skipNew = (D, e) => D.revOnly && e.k === "new" && !Core.isDone(D, e.id);   // “今天只复习”：没学的新条目先放着，明天再排
+function current(D){ return D.q.find(e => S.byId[e.id] && !Core.isDone(D, e.id) && !skipNew(D, e)); }
+function pendingNew(D){ return D.q.filter(e => S.byId[e.id] && e.k === "new" && !Core.isDone(D, e.id)).length; }
 function counts(D){
-  const live = D.q.filter(e => S.byId[e.id]);
+  const live = D.q.filter(e => S.byId[e.id] && !skipNew(D, e));
   const n = live.filter(e => e.k === "new").length, r = live.length - n, done = live.filter(e => Core.isDone(D, e.id)).length;
   return {n, r, total:live.length, done, min: Math.max(1, Math.round((n*2.5 + r*1) / 5) * 5)};
 }
@@ -107,7 +109,7 @@ function clozeHtml(it){
 function writeHtml(it){
   const st = S.st, res = st.res, wrong = res && !res.pass && !st.over;
   let h = "";
-  if(wrong) h += `<div class="answerbox fade"><div class="zh" style="color:var(--sage)">正确答案（记住后点下面的按钮重写）</div><div class="q">${rich(it.answer)}</div></div>`;
+  if(wrong) h += `<div class="answerbox fade"><div class="zh" style="color:var(--sage-ink)">正确答案（记住后点下面的按钮重写）</div><div class="q">${rich(it.answer)}</div></div>`;
   h += `<div class="muted" style="font-family:var(--quote);font-size:14px;min-height:18px;letter-spacing:.03em;margin-top:8px">${st.hl ? esc(Core.hint(it.answer, st.hl)) : ""}</div>`;
   h += `<textarea id="ans" placeholder="打字，或用 Apple Pencil 直接写" ${NOAUTO} ${res && (res.pass || st.over) ? "readonly" : ""}>${esc(st.typed||"")}</textarea>`;
   if(wrong){
@@ -133,15 +135,21 @@ V.today = () => {
   if(!S.content) return V.setup();
   const D = ensureDay(), c = counts(D), e = current(D);
   const streak = Core.streak(P(), day());
-  let h = `<div class="glass card" style="padding:14px 18px"><div class="row"><span class="lab">TODAY</span><span>${D.exam ? "考前一轮 · " : ""}新学 <b>${c.n}</b> · 复习 <b>${c.r}</b> · 约 ${c.min} 分钟</span><span class="sp"></span><button class="link" data-a="cal">连续 ${streak} 天 ›</button></div>
+  let h = `<div class="glass card" style="padding:14px 18px"><div class="row"><span class="lab">TODAY</span><span>${D.exam ? "考前一轮 · " : ""}${D.revOnly ? "" : `新学 <b>${c.n}</b> · `}复习 <b>${c.r}</b> · 约 ${c.min} 分钟</span><span class="sp"></span><button class="link" data-a="cal">连续 ${streak} 天 ›</button></div>
     <div class="bar" style="margin-top:8px"><i style="width:${c.total ? c.done/c.total*100 : 100}%"></i></div>
-    <div class="muted" style="margin-top:4px">${c.done} / ${c.total}</div></div>`;
+    <div class="muted" style="margin-top:4px">${c.done} / ${c.total}</div>${modeSeg(D)}</div>`;
   if(S.st.cal) return h + calHtml();
   if(!e) return h + doneHtml(D, c);
   const it = S.byId[e.id];
   if(S.st.id !== it.id) S.st = {id:it.id};
   return h + (e.k === "new" ? learnHtml(it) : reviewHtml(it));
 };
+/* 新学 + 复习 / 只复习：还有没学的新条目时才出现 */
+function modeSeg(D){
+  const n = pendingNew(D); if(!n && !D.revOnly) return "";
+  return `<div class="seg glass" style="margin:12px 0 0"><button data-a="revOnly" data-v="0" class="${D.revOnly?"":"on"}">新学 + 复习</button><button data-a="revOnly" data-v="1" class="${D.revOnly?"on":""}">只复习</button></div>
+    ${D.revOnly ? `<div class="muted" style="margin-top:6px">今天只复习。${n} 条新的留到明天，不会丢；复习做完就算打卡。</div>` : ""}`;
+}
 const touch = matchMedia("(pointer:coarse)").matches;   // iPad 上不自动弹键盘（可能用 Pencil 写）
 V.after_today = () => {
   const ta = document.getElementById("ans");
@@ -194,9 +202,9 @@ function reviewHtml(it){
 
 function doneHtml(D, c){
   return `<div class="glass card fade" style="text-align:center;padding:26px 18px"><div class="lab">TODAY · DONE ✓</div><div class="big" style="font-size:44px;margin-top:6px">${c.done}<span style="font-size:15px;color:var(--ink3)"> / ${c.total}</span></div>
-    <div class="muted">${c.total ? "今天这一组背完了 · 已打卡" : "今天没有要背的"}</div></div>
+    <div class="muted">${c.total ? (D.revOnly ? "今天的复习做完了 · 已打卡" : "今天这一组背完了 · 已打卡") : (D.revOnly ? "今天没有到期的复习" : "今天没有要背的")}</div></div>
     <div class="row" style="margin-bottom:14px">${["忘了","模糊","记得"].map(g => `<div class="glass stat"><div class="lab">${g}</div><div class="big" style="font-size:24px">${D.q.filter(e => (P().items[e.id]||{}).lastDay === day() && (P().items[e.id]||{}).last === g).length}</div></div>`).join("")}</div>
-    <button class="btn full sec" data-a="more">再学 ${P().settings.newPerDay} 条新的</button>
+    ${D.revOnly && pendingNew(D) ? `<button class="btn full sec" data-a="revOnly" data-v="0">还是学 ${pendingNew(D)} 条新的</button>` : `<button class="btn full sec" data-a="more">再学 ${P().settings.newPerDay} 条新的</button>`}
     <div style="margin-top:14px">${calHtml()}</div>`;
 }
 
@@ -242,10 +250,16 @@ A.grade = d => {
   });
 };
 A.more = () => {
-  const D = ensureDay(), S0 = P().settings, have = new Set(D.q.map(e => e.id));
+  const D = ensureDay(); if(D.revOnly){ D.revOnly = false; }
+  const S0 = P().settings, have = new Set(D.q.map(e => e.id));
   const fresh = Core.newOrder(S.items, P(), have).slice(0, S0.newPerDay);
   if(!fresh.length){ toast(S0.scope === "all" ? "全部都学过了" : "带星的都学过了。想学没带星的，到设置里把范围改成“全部”。", null, 6000); return; }
   D.q.push(...fresh.map(it => ({id:it.id, k:"new"}))); D.u = Date.now(); save(); render();
+};
+A.revOnly = d => {
+  const D = ensureDay(); D.revOnly = d.v === "1"; D.u = Date.now();
+  if(D.revOnly){ const c = counts(D); if(c.total && c.done >= c.total && !P().checkins[day()]) P().checkins[day()] = {u:Date.now(), mk:false}; }
+  save(); S.st = {}; render(); window.scrollTo(0,0);
 };
 A.cal = () => { S.st.cal = !S.st.cal; render(); };
 A.makeup = d => {
@@ -256,7 +270,7 @@ App.ensureDay = ensureDay;
 /* 同步拉来了别的设备的进度以后：今天还没开始就重排；已经开始了，就去掉别处已经学过的“新学” */
 App.reconcileDay = () => {
   const d = day(), D = P().days[d]; if(!D) return;
-  if(!Object.values(D.done||{}).some(x => x.d)){ delete P().days[d]; return; }
+  if(!Object.values(D.done||{}).some(x => x.d)){ delete P().days[d]; if(D.revOnly){ const N = ensureDay(); N.revOnly = true; N.u = Date.now(); } return; }
   const q = D.q.filter(e => e.k !== "new" || !P().items[e.id] || Core.isDone(D, e.id));
   if(q.length !== D.q.length){ D.q = q; D.u = Date.now(); }
 };

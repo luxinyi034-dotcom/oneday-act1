@@ -100,7 +100,7 @@ function buildItems(C){
 }
 
 /* ---------- 进度 ---------- */
-function emptyProgress(){ return {v:1, items:{}, checkins:{}, days:{}, notes:{}, pos:{}, settings:{newPerDay:6, maxReview:20, exam:"", scope:"star", u:0}}; }
+function emptyProgress(){ return {v:1, items:{}, checkins:{}, days:{}, notes:{}, pos:{}, dict:{}, settings:{newPerDay:6, maxReview:20, exam:"", scope:"star", u:0}}; }
 
 // 自评以后怎么排（照错题集，12-09 风格稿给她看过）：
 // 忘了 → 明天，回第 1 轮（挖空），连续计数清零；模糊 → 3 天后，同一轮；
@@ -158,7 +158,7 @@ function merge(a, b){
   a = a || emptyProgress(); b = b || emptyProgress();
   const out = emptyProgress();
   const lww = (x, y) => !x ? y : !y ? x : ((y.u||0) > (x.u||0) ? y : x);
-  for(const key of ["items","notes","pos"]){
+  for(const key of ["items","notes","pos","dict"]){
     const ks = new Set([...Object.keys(a[key]||{}), ...Object.keys(b[key]||{})]);
     ks.forEach(k => out[key][k] = lww((a[key]||{})[k], (b[key]||{})[k]));
   }

@@ -19,10 +19,44 @@
   --quote:"Iowan Old Style","Palatino","Georgia","Times New Roman",serif;
   /* 范文作用色（淡） */
   --cT:#D8E4D9; --cX:#ECE8E1; --cE:#EFE2CE; --cA:#F2DDD3; --cP:#E2E1EC; --cL:#D5E3E4; --cB:#E4E9DC;
+  /* 表面和细线（深色模式里会换掉，所以不在 app.css 里直接写半透明白） */
+  --on-sage:#fff;
+  --sage-ink:#4E6253;   /* 绿色的字（链接、返回、标签、来源）：比 Sage 深一点，小字也看得清 */
+  --surf:rgba(255,255,255,.6); --surf-hi:rgba(255,255,255,.75); --surf-lo:rgba(255,255,255,.45);
+  --line-w:rgba(255,255,255,.95); --inhl:rgba(255,255,255,.8); --stripe:rgba(255,255,255,.35);
+  --hair:rgba(47,58,49,.08); --hair2:rgba(47,58,49,.18);
+  --topbar:rgba(241,236,228,.72); --topline:rgba(255,255,255,.7);
+  --answer:rgba(217,225,217,.75); --track:rgba(201,189,175,.45); --miss-bg:rgba(176,103,90,.12); --focus:rgba(167,184,167,.35);
+  --r2-bg:#E9E3D8; --r2:#6E5F48; --r3-bg:#F0DED6; --r3:#84503F; --sand-bg:#EDE6DC;
+  --warn:#94754F; --warn-dot:#C9A06A;
   /* 背景光影 */
   --bg:
     radial-gradient(60% 45% at 85% 6%, rgba(255,248,232,.95), transparent 70%),
     radial-gradient(55% 40% at 8% 96%, rgba(167,184,167,.55), transparent 70%),
     radial-gradient(40% 30% at 96% 70%, rgba(201,189,175,.55), transparent 70%),
     linear-gradient(160deg,#F1ECE4,#E6E3DA);
+}
+
+/* ---------- 深色（v1.1，12-10 她选 C2）：设置里“深色”，或“跟系统”且系统是深色时，<html data-theme="dark"> ---------- */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --sage:#8FA592; --moss:#6E826F; --mist:#33413A; --ivory:#1E2520; --sand:#6B6257;
+  --ink:#E6EAE3; --ink2:#B9C1B7; --ink3:#9AA397;
+  --ok:#8DBB8F; --bad:#E0907F; --bad-bg:#4A2F2A;
+  --glass:rgba(40,48,42,.55); --glass-strong:rgba(40,48,42,.8); --edge:rgba(255,255,255,.10);
+  --shadow:0 10px 30px rgba(0,0,0,.35), 0 1px 2px rgba(0,0,0,.25);
+  --shadow-btn:0 4px 12px rgba(0,0,0,.35);
+  --on-sage:#14201A; --sage-ink:#A9BFAB;
+  --surf:rgba(255,255,255,.06); --surf-hi:rgba(0,0,0,.25); --surf-lo:rgba(255,255,255,.05);
+  --line-w:rgba(255,255,255,.10); --inhl:rgba(255,255,255,.06); --stripe:rgba(255,255,255,.03);
+  --hair:rgba(255,255,255,.07); --hair2:rgba(255,255,255,.16);
+  --topbar:rgba(28,34,30,.78); --topline:rgba(255,255,255,.06);
+  --answer:rgba(51,65,58,.85); --track:rgba(255,255,255,.10); --miss-bg:rgba(224,144,127,.16); --focus:rgba(143,165,146,.30);
+  --r2-bg:#3D372C; --r2:#D9C7A6; --r3-bg:#43302B; --r3:#E5A898; --sand-bg:#37322A;
+  --warn:#D9B27A; --warn-dot:#C9A06A;
+  --cT:#2F4434; --cX:#34332E; --cE:#4A3F2C; --cA:#4A3530; --cP:#36354A; --cL:#2C4244; --cB:#343D30;
+  --bg:
+    radial-gradient(60% 45% at 85% 6%, rgba(120,110,85,.30), transparent 70%),
+    radial-gradient(55% 40% at 8% 96%, rgba(80,105,85,.45), transparent 70%),
+    linear-gradient(160deg,#1E2520,#171C19);
 }

@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.1.4";
+const APP_VERSION = "0.2.0";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -21,26 +21,79 @@ A.openEssay = d => {
   const pos = S.P.pos[es.id] || {};
   go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null)});
 };
-const LV = [["骨架", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null]];
+const LV = [["骨架", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"]];
 V.essay = (a) => {
   const es = S.content.essays.find(e => e.id === a.id), st = S.st;
   if(st.pi == null){ st.pi = a.pi; st.si = a.si; st.lv = (S.P.pos[es.id]||{}).lv ?? 2; }
   const p = es.paras[st.pi], show = LV[st.lv][1];
+  const head = `<div class="glass card" style="padding:12px 16px"><div class="zh">${esc(es.key)} · ${esc(es.qtype)}</div><div class="q s15" style="margin-top:2px">${rich(es.prompt)}</div><div class="muted" style="margin-top:4px">打算：${esc(es.plan)}</div></div>
+    <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(x.label.split("：")[0])}</button>`).join("")}</div><span class="sp"></span>
+      <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>`;
+  if(show === "dict") return head + dictHtml(es, p, st.pi);
   const left = p.sentences.map((s,i) => (!show || show.includes(s.c)) ? `<span class="s c${s.c} ${st.si===i?"sel":""}" data-a="sent" data-v="${i}">${rich(s.t)}</span>` : `<span class="ghost" data-a="sent" data-v="${i}">${esc(s.role.split("（")[0].split("：")[0])}</span>`).join(" ");
   const ann = (s, i) => `<div class="glass ann ${st.si===i?"sel":""}" data-a="sent" data-v="${i}" id="ann${i}"><span class="rl c${s.c}">${i+1} · ${esc(s.role)}</span><div style="margin-top:4px">${esc(s.why)}</div>${s.src.map(x => x.ref && S.EV[x.ref] ? `<button class="src go" data-a="openEv" data-v="${x.ref}">${esc(x.kind)} · ${esc(x.label)} ›</button>` : `<span class="src">${esc(x.kind)} · ${esc(x.label)}</span>`).join("")}</div>`;
   const used = [...new Set(es.paras.flatMap(pp => pp.sentences.flatMap(s => s.src.filter(x => x.ref).map(x => x.ref))))].map(id => S.EV[id]).filter(Boolean);
-  return `<div class="glass card" style="padding:12px 16px"><div class="zh">${esc(es.key)} · ${esc(es.qtype)}</div><div class="q s15" style="margin-top:2px">${rich(es.prompt)}</div><div class="muted" style="margin-top:4px">打算：${esc(es.plan)}</div></div>
-    <div class="row wrap" style="margin-bottom:12px"><div class="pnav glass">${es.paras.map((x,i) => `<button data-a="para" data-v="${i}" class="${i===st.pi?"on":""}">${esc(x.label.split("：")[0])}</button>`).join("")}</div><span class="sp"></span>
-      <div class="lv glass">${LV.map((l,i) => `<button data-a="lv" data-v="${i}" class="${st.lv===i?"on":""}">${l[0]}</button>`).join("")}</div></div>
+  return `${head}
     <div class="split"><div class="l glass q" style="font-size:16px">${left}<div class="muted" style="font-family:var(--ui);margin-top:12px">${esc(p.label)}</div></div><div class="r">${p.sentences.map(ann).join("")}</div></div>
     <h3>这篇用到的证据（${used.length} 条）</h3><div class="glass card">${used.map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("")}</div>
     ${st.si != null && window.innerWidth <= 900 ? `<div class="sheet glass fade">${ann(p.sentences[st.si], st.si)}<button class="btn small sec" data-a="sent" data-v="-1">收起</button></div>` : ""}`;
 };
-V.after_essay = () => { const s = S.st.si; if(s != null && window.innerWidth > 900){ document.getElementById("ann"+s)?.scrollIntoView({block:"nearest", behavior:"smooth"}); } };
+/* ---------- 范文默写（B1，12-10）：一句一句写，每句用它的作用当提示，和范文比对 ---------- */
+const NOAUTO = 'autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"';
+const shortRole = s => s.role.split("（")[0].split("：")[0];
+const dkey = (es, pi) => es.id + ":" + pi;
+function dictHtml(es, p, pi){
+  const st = S.st, d = st.dw = st.dw || {i:0, scores:[]}, n = p.sentences.length, best = (S.P.dict||{})[dkey(es, pi)];
+  const done = d.i >= n;
+  // 上面：写过的句子显示原文；正在写的和后面的只显示作用
+  const top = p.sentences.map((s, i) => i < d.i ? `<span class="s c${s.c}">${rich(s.t)}</span>` : `<span class="ghost" style="${i===d.i?"border-color:var(--sage);color:var(--sage-ink)":""}">${i+1} · ${esc(shortRole(s))}</span>`).join(" ");
+  let h = `<div class="glass card"><div class="row"><span class="lab">默写这一段 · ${Math.min(d.i+1, n)} / ${n}</span><span class="sp"></span>${best ? `<span class="muted">最好 ${best.best}%</span>` : ""}</div>
+    <div class="q s15" style="margin-top:10px;line-height:2">${top}</div></div>`;
+  if(done){
+    const avg = Math.round(d.scores.reduce((a,b) => a + b, 0) / n);
+    return h + `<div class="glass card fade" style="text-align:center;padding:22px 18px"><div class="lab">这一段写完了</div><div class="big" style="margin:8px 0">${avg}%</div>
+      <div class="muted">${best && best.best > avg ? `最好是 ${best.best}%` : "这是这一段的最好成绩"} · 按每句写对的词算</div>
+      <div class="row" style="justify-content:center;margin-top:14px"><button class="btn small sec" data-a="dictAgain">再写一遍</button>${pi + 1 < (es.paras.length) ? `<button class="btn small" data-a="para" data-v="${pi+1}">下一段 →</button>` : `<button class="btn small" data-a="lv" data-v="2">看全文</button>`}</div></div>`;
+  }
+  const s = p.sentences[d.i], res = d.res;
+  const srcs = s.src.map(x => `${esc(x.kind)} · ${esc(x.label.split("：")[0])}`).join("；");
+  h += `<div class="glass card"><div class="row wrap"><span class="rl c${s.c}" style="font-size:11px;font-weight:600;padding:1px 8px;border-radius:999px">${d.i+1} · ${esc(s.role)}</span></div>
+    ${srcs ? `<div class="muted" style="margin-top:6px">用到：${srcs}</div>` : ""}
+    <div class="muted" style="font-family:var(--quote);font-size:14px;min-height:18px;margin-top:6px">${d.hl ? esc(Core.hint(s.t, d.hl)) : ""}</div>
+    <textarea id="dw" ${NOAUTO} placeholder="写这一句…（回车对答案）" ${res ? "readonly" : ""}>${esc(d.typed||"")}</textarea>`;
+  if(!res) h += `<div class="row" style="margin-top:10px"><button class="btn small sec" data-a="dictHint">提示${d.hl ? ` ${d.hl}/2` : ""}</button><button class="btn small" data-a="dictCheck" style="flex:1">对答案 →</button></div><button class="link" data-a="dictSkip">想不起来，看答案</button>`;
+  else h += `<div class="fade" style="margin-top:10px"><div class="zh">写对了 ${res.hit} / ${res.total}（${Math.round(res.score*100)}%）${d.hl ? " · 用了提示" : ""}</div>
+      <div class="q s15 diff" style="margin-top:4px">${res.words.map(w => `<span class="${w.ok?"ok":"miss"}">${esc(w.w)}</span>`).join(" ")}</div>
+      <div class="muted" style="margin-top:6px">${esc(s.why)}</div>
+      <div class="row" style="margin-top:10px"><button class="btn small sec" data-a="dictRetry">重写这句</button><button class="btn small" data-a="dictNext" style="flex:1">${d.i + 1 < n ? "下一句 →" : "写完这一段 ✓"}</button></div></div>`;
+  return h + `</div>`;
+}
+const curEs = () => S.content.essays.find(e => e.id === App.cur().args.id);
+const readDw = () => { const t = document.getElementById("dw"); if(t && S.st.dw) S.st.dw.typed = t.value; };
+A.dictHint = () => { readDw(); const d = S.st.dw; d.hl = Math.min(2, (d.hl||0) + 1); render(); };
+A.dictCheck = () => { readDw(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed); render(); };
+A.dictSkip = () => { readDw(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed || ""); render(); };
+A.dictRetry = () => { const d = S.st.dw; d.res = null; d.typed = ""; render(); document.getElementById("dw")?.focus(); };
+A.dictNext = () => {
+  const es = curEs(), p = es.paras[S.st.pi], d = S.st.dw;
+  d.scores[d.i] = Math.round(d.res.score * 100); d.i++; d.res = null; d.typed = ""; d.hl = 0;
+  if(d.i >= p.sentences.length){
+    const avg = Math.round(d.scores.reduce((a,b) => a + b, 0) / p.sentences.length), k = dkey(es, S.st.pi);
+    S.P.dict = S.P.dict || {}; const old = S.P.dict[k];
+    S.P.dict[k] = {best: Math.max(avg, old ? old.best : 0), last: avg, n: (old ? old.n : 0) + 1, day: Core.today(), u: Date.now()};
+    save();
+  }
+  render(); window.scrollTo(0, 0);
+};
+A.dictAgain = () => { S.st.dw = {i:0, scores:[]}; render(); };
+V.after_essay = () => {
+  const t = document.getElementById("dw");
+  if(t){ t.addEventListener("keydown", e => { if(e.key === "Enter" && !e.shiftKey && !e.isComposing){ e.preventDefault(); (document.querySelector('[data-a="dictCheck"]') || document.querySelector('[data-a="dictNext"]'))?.click(); } });
+    if(!matchMedia("(pointer:coarse)").matches && !t.readOnly) t.focus(); } const s = S.st.si; if(s != null && window.innerWidth > 900){ document.getElementById("ann"+s)?.scrollIntoView({block:"nearest", behavior:"smooth"}); } };
 function remember(){ const a = App.cur().args; S.P.pos[a.id] = {pi:S.st.pi, si:S.st.si, lv:S.st.lv, u:Date.now()}; S.P.pos.last = {id:a.id, u:Date.now()}; save(); }
 A.sent = (d, el, e) => { if(window.getSelection && String(window.getSelection()).length > 2) return; const v = +d.v; S.st.si = v < 0 || S.st.si === v ? null : v; remember(); render(); };
-A.para = d => { S.st.pi = +d.v; S.st.si = null; remember(); render(); };
-A.lv = d => { S.st.lv = +d.v; remember(); render(); };
+A.para = d => { S.st.pi = +d.v; S.st.si = null; S.st.dw = null; remember(); render(); window.scrollTo(0, 0); };
+A.lv = d => { S.st.lv = +d.v; S.st.dw = null; remember(); render(); };
 
 /* ---------- 设置 ---------- */
 V.set = () => {
@@ -56,6 +109,8 @@ V.set = () => {
       <div class="zh" style="margin:8px 0 6px">复习最多几条</div>${chips("maxReview", [10,20,30,999], v => v===999 ? "不限" : v)}
       <div class="zh" style="margin:8px 0 6px">练哪些</div>${chips("scope", ["star","all"], v => v==="star" ? "只练带星的（第一轮）" : "全部")}
       <div class="muted" style="margin-top:6px">今天还没开始做时，改了马上重排；已经开始了，明天起生效。没排进今天的明天再排，不会丢。一天从凌晨 4 点算起。</div></div>
+    <div class="glass card"><div class="lab">外观</div><div class="seg glass" style="margin:10px 0 6px">${[["auto","跟系统"],["light","浅色"],["dark","深色"]].map(([k,l]) => `<button data-a="theme" data-v="${k}" class="${themeSetting()===k?"on":""}">${l}</button>`).join("")}</div>
+      <div class="muted">每台设备分开设，不同步。“跟系统”就是电脑或 iPad 晚上变深色时它也变。</div></div>
     <div class="glass card"><div class="lab">下次考试</div><div class="row" style="margin-top:8px"><input class="field" type="date" id="exam" value="${esc(s.exam)}" style="flex:1"><button class="btn small sec" data-a="saveExam">存</button>${s.exam ? `<button class="btn small sec" data-a="clearExam">清掉</button>` : ""}</div>
       <div class="muted" style="margin-top:6px">${s.exam ? `考前 ${Core.EXAM_WINDOW} 天（${Core.addDays(s.exam, -Core.EXAM_WINDOW).slice(5)} 起），所有还没掌握的都排进来，全部整句默写。` : "还没填。学校定了 SAC 日期再填。"}</div></div>
     <div class="glass card"><div class="lab">同步</div>
@@ -77,6 +132,7 @@ A.setv = d => { const v = /^\d+$/.test(d.v) ? +d.v : d.v; S.P.settings[d.k] = v;
 A.saveExam = () => { S.P.settings.exam = document.getElementById("exam").value || ""; settingsChanged(); toast("存好了", null, 2000); };
 A.clearExam = () => { S.P.settings.exam = ""; settingsChanged(); };
 A.retoken = () => go("setup", {again:true});
+A.theme = d => { applyTheme(d.v); render(); };
 A.pullContent = async () => { await App.refreshContent(); toast("内容已是最新", null, 2500); };
 A.export = () => {
   const blob = new Blob([JSON.stringify(S.P, null, 1)], {type:"application/json"});

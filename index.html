@@ -6,22 +6,33 @@
 <meta name="theme-color" content="#F1ECE4">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="color-scheme" content="light dark">
 <meta name="apple-mobile-web-app-title" content="Act One 背诵">
 <meta name="robots" content="noindex">
 <title>Act One 背诵</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" href="icon-192.png">
-<link rel="stylesheet" href="tokens.css?v=0.1.4">
-<link rel="stylesheet" href="app.css?v=0.1.4">
+<script>
+/* 外观：这台设备自己的设置（不同步）。在画页面之前就定好，避免先白后黑闪一下 */
+(function(){ var t = localStorage.getItem("oneday-act1:theme") || "auto", m = matchMedia("(prefers-color-scheme: dark)");
+  window.applyTheme = function(v){ if(v) { t = v; localStorage.setItem("oneday-act1:theme", v); }
+    var dark = t === "dark" || (t === "auto" && m.matches); document.documentElement.dataset.theme = dark ? "dark" : "light";
+    var mc = document.querySelector('meta[name="theme-color"]'); if(mc) mc.content = dark ? "#1E2520" : "#F1ECE4"; };
+  window.themeSetting = function(){ return t; };
+  applyTheme(); (m.addEventListener ? m.addEventListener("change", function(){ applyTheme(); }) : m.addListener(function(){ applyTheme(); }));
+})();
+</script>
+<link rel="stylesheet" href="tokens.css?v=0.2.0">
+<link rel="stylesheet" href="app.css?v=0.2.0">
 </head>
 <body>
 <div id="app"></div>
-<script src="core.js?v=0.1.4"></script>
-<script src="sync.js?v=0.1.4"></script>
-<script src="app-base.js?v=0.1.4"></script>
-<script src="app-today.js?v=0.1.4"></script>
-<script src="app-res.js?v=0.1.4"></script>
-<script src="app-misc.js?v=0.1.4"></script>
+<script src="core.js?v=0.2.0"></script>
+<script src="sync.js?v=0.2.0"></script>
+<script src="app-base.js?v=0.2.0"></script>
+<script src="app-today.js?v=0.2.0"></script>
+<script src="app-res.js?v=0.2.0"></script>
+<script src="app-misc.js?v=0.2.0"></script>
 </body>
 </html>
