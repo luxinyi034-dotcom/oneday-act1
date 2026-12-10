@@ -83,7 +83,7 @@ const st = (id) => { if(!S.byId[id]) return ""; const p = S.P.items[id], t = App
 const sline = (x, extra="") => `<div class="line"><div class="q s15">${extra}${rich(x.text)}</div>${st(x.id)}</div>`;
 V.res = () => {
   const seg = S.st.seg || App.lastSeg || "C"; App.lastSeg = seg;
-  let h = `<input class="field" id="find" type="search" placeholder="搜原文、中文要点或编号（比如 tea、茶、E37）" value="${esc(App.findQ||"")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" style="margin-bottom:12px">
+  let h = `<div class="findbox"><input class="field" id="find" type="search" placeholder="搜原文、中文要点或编号（比如 tea、茶、E37）" value="${esc(App.findQ||"")}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" ><button class="findx" data-a="findClear" ${App.findQ ? "" : "hidden"}>✕ 退出搜索</button></div>
     <div id="findOut"></div><div id="resBody" ${App.findQ ? "hidden" : ""}>`;
   // A / B / C 切换和下面的小标签放进一条吸顶栏，往下滑也在（12-10）
   const body = seg === "A" ? resA() : seg === "B" ? resB() : resC();
@@ -214,6 +214,7 @@ function findHtml(q){
   return `<div class="muted" style="margin:0 4px 10px">找到 ${total} 条${loose && total ? "（没有以它开头的词，下面是包含它的）" : ""}${total ? " · " + ["A","B","C"].filter(c => R[c].length).map(c => `<a class="link" href="#F-${c}" data-a="fjump" data-v="${c}">${c} ${R[c].length}</a>`).join(" · ") : ""}</div>`
     + ["A","B","C"].filter(c => R[c].length).map(c => `<div class="glass card fgroup" id="F-${c}"><div class="row"><b style="font-size:17px">${names[c]}</b><span class="muted">${R[c].length} 条</span></div>${group(R[c])}</div>`).join("");
 }
+A.findClear = () => { App.findQ = ""; const f = document.getElementById("find"); if(f){ f.value = ""; f.blur(); f.dispatchEvent(new Event("input")); } window.scrollTo(0,0); };
 A.fjump = d => document.getElementById("F-" + d.v)?.scrollIntoView({behavior:"smooth", block:"start"});
 /* 横屏两列：iPad Safari 的 CSS 多栏（column-count）配玻璃效果会画错，改成两个真列，按高度把卡片轮流放进矮的那列 */
 function splitCols(){
@@ -233,7 +234,8 @@ V.after_res = () => {
   splitCols();
   const tp = document.getElementById("top"); if(tp) document.documentElement.style.setProperty("--toph", tp.offsetHeight + "px");
   const f = document.getElementById("find"), out = document.getElementById("findOut"), body = document.getElementById("resBody");
-  const run = () => { App.findQ = f.value; out.innerHTML = findHtml(f.value); body.hidden = !!f.value.trim(); };
+  const x = document.querySelector(".findx");
+  const run = () => { App.findQ = f.value; out.innerHTML = findHtml(f.value); body.hidden = !!f.value.trim(); if(x) x.hidden = !f.value; };
   f.addEventListener("input", run); if(App.findQ) run();
 };
 /* 跳到某一节：留出顶栏和吸顶栏的高度 */

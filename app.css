@@ -210,3 +210,8 @@ body.typing .nav{display:none}
   .col2>.col{flex:1;min-width:0}
   .clist{display:grid;grid-template-columns:1fr 1fr;column-gap:18px}
 }
+/* 搜索框旁的退出按钮（12-10） */
+.findbox{display:flex;gap:8px;align-items:center;margin-bottom:12px}
+.findbox .field{flex:1;margin:0}
+.findx{flex:none;border:0;background:var(--surf);color:var(--sage-ink);font-weight:600;font-size:13px;border-radius:999px;padding:0 14px;min-height:40px;cursor:pointer}
+.findx[hidden]{display:none}
