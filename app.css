@@ -135,3 +135,9 @@ select.field{appearance:none}
 body.typing .nav{display:none}
 /* 有新版本的提示条：顶栏下面居中，不挡底部操作 */
 .upd{position:fixed;z-index:9;left:50%;transform:translateX(-50%);top:calc(74px + env(safe-area-inset-top));display:flex;align-items:center;gap:14px;padding:8px 8px 8px 18px;border-radius:999px;font-size:13.5px;white-space:nowrap}
+/* 搜索结果：按 A / B / C 分组，组里再按小类 */
+.fgroup{scroll-margin-top:110px}
+.fsub{margin:16px 0 4px;font-size:13px;font-weight:600;color:var(--sage-ink);letter-spacing:.02em}
+.fline{padding:10px 0;border-top:1px solid var(--hair)}
+.fsub+.fline{border-top:0}
+.fline .tag{margin-bottom:4px}

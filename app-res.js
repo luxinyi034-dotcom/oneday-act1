@@ -84,18 +84,59 @@ V.res = () => {
     <div id="findOut"></div><div id="resBody" ${App.findQ ? "hidden" : ""}><div class="seg glass">${[["A","A 通用"],["B","B 主题卡"],["C","C 证据库"]].map(([k,l]) => `<button data-a="seg" data-v="${k}" class="${seg===k?"on":""}">${l}</button>`).join("")}</div>`;
   return h + (seg === "A" ? resA() : seg === "B" ? resB() : resC()) + `</div>`;
 };
+/* 搜索：A / B / C 三份资料里看得到的字都搜；不分大小写；结果按 A、B、C 分组 */
 function findHtml(q){
-  const n = s => String(s||"").toLowerCase().replace(/[‘’]/g,"'");
-  const k = n(q).trim(); if(!k) return "";
-  // 英文按词头找（搜 tea 不会找到 instead），中文和编号照原样找
-  const wre = /^[a-z' ]+$/.test(k) ? new RegExp("\\b" + k) : null;
-  const hit = (...xs) => xs.some(x => wre ? wre.test(n(x)) : n(x).includes(k));
-  const ev = S.content.evidence.filter(e => hit(e.no, e.text, e.snip, e.zh, e.context, e.restate, e.why, ...Object.values(e.analysis||{})));
-  const cards = S.items.filter(i => !i.ev && hit(i.answer, i.cue, i.title, i.group));
-  return `<div class="glass card"><div class="muted">找到 ${ev.length + cards.length} 条</div>
-    ${ev.map(e => `<button class="item" data-a="openEv" data-v="${e.id}"><div class="row"><b>${e.no}</b><span class="muted">${e.page}</span>${stars(e.stars)}<span class="sp"></span>${st(e.id)}</div><div class="q s15">${rich(e.snip)}</div><div class="muted">${esc(e.zh)}</div></button>`).join("")}
-    ${cards.map(i => `<div class="line"><span class="tag">${esc(i.kind)}</span><span class="muted">${esc(i.group)} · ${esc(i.title)}</span><div class="q s15">${rich(i.answer)}</div>${st(i.id)}</div>`).join("")}</div>`;
+  const n = s => String(s||"").toLowerCase().replace(/[‘’]/g,"'").replace(/[*_`]/g,"");
+  const k = n(q).trim().replace(/\s+/g," "); if(!k) return "";
+  // 英文先按词头找（搜 tea 不会找到 instead）；词头找不到再按任意位置找
+  const esc2 = x => x.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const wre = /^[a-z0-9' -]+$/.test(k) ? new RegExp("\\b" + esc2(k)) : null;
+  const run = loose => {
+    const hit = (...xs) => xs.some(x => (wre && !loose) ? wre.test(n(x)) : n(x).includes(k));
+    const C = S.content, G = C.general, R = {A:[], B:[], C:[]};
+    const add = (cat, sub, html) => R[cat].push({sub, html});
+    const line = (tag, body, extra) => `<div class="fline">${tag ? `<span class="tag">${esc(tag)}</span>` : ""}<div class="q s15">${body}</div>${extra||""}</div>`;
+    // A 通用
+    G.qtypes.forEach(t => { if(hit(t.name, t.spot, t.example, t.where, t.note)) add("A", "题型", line(t.name, esc(t.example), `<div class="muted">主题句去哪拿：${esc(t.where)}</div>`)); });
+    (G.qtype_notes||[]).forEach(x => { if(hit(x)) add("A", "题型", line("", esc(x))); });
+    G.intro.forEach(x => { if(hit(x.part, x.text, x.note)) add("A", "开头", line(x.part, rich(x.text), st(x.id))); });
+    G.context.forEach(x => { if(hit(x.no, x.text, x.fits)) add("A", "背景句", line(x.no, rich(x.text), `<div class="muted">适合：${esc(x.fits)}</div>${st(x.id)}`)); });
+    (G.context_use||[]).forEach(x => { if(hit(x)) add("A", "背景句", line("", esc(x))); });
+    G.steps.forEach(s2 => s2.patterns.forEach(p => { if(hit(s2.step, s2.role, p.text)) add("A", "段落句式", line(s2.step, rich(p.text), st(p.id))); }));
+    G.layers.forEach(x => { if(hit(x.layer, x.text)) add("A", "分析三层", line(x.layer, rich(x.text))); });
+    G.conclusion.forEach(x => { if(hit(x.part, x.text, x.note)) add("A", "结尾", line(x.part, rich(x.text), st(x.id))); });
+    G.phrases.forEach(g => g.items.forEach(p => { if(hit(g.group, p.en, p.zh)) add("A", "词块", line(g.group, esc(p.en), `<div class="muted">${esc(p.zh)}</div>`)); }));
+    G.kouti.forEach(x => { if(hit(x.where, x.text)) add("A", "扣题口诀", line(x.where, rich(x.text))); });
+    G.length.forEach(x => { if(hit(x.part, x.words, x.what)) add("A", "各部分多长", line(x.part, esc(x.what), `<div class="muted">${esc(x.words)}</div>`)); });
+    G.facts.forEach(x => { if(hit(x)) add("A", "剧情事实", line("", rich(x))); });
+    // B 主题卡
+    C.themes.forEach(t => {
+      t.views.forEach(v => { if(hit(v.text)) add("B", "主题 · " + t.name, line("观点", rich(v.text), st(v.id))); });
+      t.sentences.forEach(x => { if(hit(x.text)) add("B", "主题 · " + t.name, line(x.role, rich(x.text), st(x.id) + `<div>${evLinks(x.evidence)}</div>`)); });
+      if(hit(t.name, t.en, t.keywords, t.background, t.questions)) add("B", "主题 · " + t.name, line("关键词", esc(t.keywords), `<div class="muted">背景：${esc(t.background)}</div>`));
+    });
+    C.tech.forEach(t => t.sentences.forEach(x => { if(hit(t.name, t.en, x.text)) add("B", "手法 · " + t.name, line("", rich(x.text), st(x.id) + `<div>${evLinks(x.evidence)}</div>`)); }));
+    C.characters.forEach(c => {
+      if(hit(c.teacher, c.angle)) add("B", "人物 · " + c.name, line("老师", rich(c.teacher||""), `<div class="muted">${esc(c.angle||"")}</div>`));
+      c.sentences.forEach((x,i) => { if(hit(c.name, x.text)) add("B", "人物 · " + c.name, line("①②③④⑤"[i]||"", rich(x.text), st(x.id) + `<div>${evLinks(x.evidence)}</div>`)); });
+    });
+    C.pairs.forEach(p => {
+      if(hit(p.name, p.thesis)) add("B", "对照 · " + p.name, line("", rich(p.thesis)));
+      p.rows.forEach(r => { if(hit(r.point)) add("B", "对照 · " + p.name, line("", esc(r.point), `<div>${evLinks([r.a, r.b])}</div>`)); });
+    });
+    // C 证据库
+    C.evidence.forEach(e => { if(hit(e.no, e.text, e.snip, e.zh, e.context, e.restate, e.why, ...Object.values(e.analysis||{}))) add("C", "", `<button class="item" data-a="openEv" data-v="${e.id}"><div class="row"><b>${e.no}</b><span class="muted">${e.page}</span>${stars(e.stars)}<span class="sp"></span>${st(e.id)}</div><div class="q s15">${rich(e.snip)}</div><div class="muted">${esc(e.zh)}</div></button>`); });
+    return R;
+  };
+  let R = run(false), loose = false;
+  if(wre && !R.A.length && !R.B.length && !R.C.length){ R = run(true); loose = true; }
+  const total = R.A.length + R.B.length + R.C.length;
+  const names = {A:"A 通用", B:"B 主题卡", C:"C 证据库"};
+  const group = list => { let h = "", last = null; list.forEach(x => { if(x.sub && x.sub !== last){ h += `<div class="fsub">${esc(x.sub)}</div>`; last = x.sub; } h += x.html; }); return h; };
+  return `<div class="muted" style="margin:0 4px 10px">找到 ${total} 条${loose && total ? "（没有以它开头的词，下面是包含它的）" : ""}${total ? " · " + ["A","B","C"].filter(c => R[c].length).map(c => `<a class="link" href="#F-${c}" data-a="fjump" data-v="${c}">${c} ${R[c].length}</a>`).join(" · ") : ""}</div>`
+    + ["A","B","C"].filter(c => R[c].length).map(c => `<div class="glass card fgroup" id="F-${c}"><div class="row"><b style="font-size:17px">${names[c]}</b><span class="muted">${R[c].length} 条</span></div>${group(R[c])}</div>`).join("");
 }
+A.fjump = d => document.getElementById("F-" + d.v)?.scrollIntoView({behavior:"smooth", block:"start"});
 V.after_res = () => {
   const f = document.getElementById("find"), out = document.getElementById("findOut"), body = document.getElementById("resBody");
   const run = () => { App.findQ = f.value; out.innerHTML = findHtml(f.value); body.hidden = !!f.value.trim(); };
