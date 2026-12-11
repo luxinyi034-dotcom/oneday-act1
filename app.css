@@ -328,3 +328,12 @@ details[open] .link2{display:none}
 button.tg{cursor:pointer;border:1px solid var(--line-w)}
 .tg.r立{background:var(--mist);color:var(--sage-ink)}.tg.r推{background:var(--r2-bg);color:var(--r2)}.tg.r转{background:var(--r3-bg);color:var(--r3)}
 .ln.key.mix{font-weight:400;color:var(--ink3)}.ln.key.mix .kp{font-weight:600;color:var(--ink)}
+.gapfill{border-left:2px dashed var(--hair2);margin:4px 0 4px 2px;padding-left:10px}
+.gaph{font-size:11.5px;color:var(--ink3);padding-top:6px}
+.trz .k2{font-size:11px;font-weight:700;color:var(--ink3);margin-right:6px}
+.pkrow{padding:10px 0;border-top:1px solid var(--hair)}.pkrow:first-of-type{border-top:0}
+.pkh{margin-bottom:6px;display:flex;align-items:baseline;flex-wrap:wrap}
+.opt.sel{background:var(--mist);border-color:var(--sage)}
+.opt .trz{margin-top:2px}
+.zbtn.drb{margin-right:6px}
+.zhall .zbtn.drb{display:inline-flex}

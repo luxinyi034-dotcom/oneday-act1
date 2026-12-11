@@ -15,33 +15,76 @@ V.write = () => {
     <div class="row wrap" style="margin-bottom:6px">${["全部", ...QT_KEYS.map(k => k[0]), "没写过", "写过"].map(k => `<button class="chip ${k===f?"on":""}" data-a="qf" data-v="${k}">${k}</button>`).join("")}</div>
     <div class="glass card">${Q.length ? "" : `<div class="muted">这一类没有题</div>`}${Q.map(q => `<button class="item" data-a="openQ" data-v="${q.id}"><div class="row"><span class="tag sand">${esc(q.qtype)}</span><span class="muted">${esc(q.source)}</span><span class="sp"></span>${(notes[q.id]||{}).text ? `<span class="tag">写过</span>` : ""}</div><div class="q s15" style="margin-top:4px">${esc(q.prompt)}</div></button>`).join("")}</div>`;
 };
+/* 练这个题型（12-11 v0.6.1，设计稿 A4）：认题型 → 判断句 → 三段各用哪句 → 每段的证据 → 对照参考。
+   存在 notes[题目 id]：text = 判断句（以前就有），pk = 三段选了哪句，ev = 三段写的证据编号，u = 修改时间 */
+const STEPS5 = ["认题型", "判断句", "三段各用哪句", "证据", "对照参考"];
+function noteOf(id){ return S.P.notes[id] || {}; }
+function saveNote(id, patch){ S.P.notes[id] = {...noteOf(id), ...patch, u:Date.now()}; save(); }
+/* 三段的选项：这道题参考打算里的句子（每段第一句）+ 同一张卡的另外一两句，打乱但每次一样 */
+function paraOptions(q){
+  const paras = App.planParas(q), right = paras.map(p => (p.find(x => !/^E\d\d$/.test(x.lab)) || p[0] || {}).x).filter(Boolean);
+  const C = S.content, pool = [];
+  right.forEach(x => {
+    const t = C.themes.find(t => t.sentences.some(s => s.id === x.id)) || C.characters.find(c => c.sentences.some(s => s.id === x.id)) || C.tech.find(t => t.sentences.some(s => s.id === x.id));
+    if(t) t.sentences.forEach(s => pool.push(s));
+  });
+  const ids = new Set(right.map(x => x.id)), extra = pool.filter((s, i, a) => !ids.has(s.id) && a.findIndex(y => y.id === s.id) === i).slice(0, 2);
+  const h = x => [...(q.id + x.id)].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+  return {right, opts: [...right, ...extra].filter((x, i, a) => a.findIndex(y => y.id === x.id) === i).sort((a, b) => h(a) - h(b))};
+}
+const labOf = id => { const C = S.content;
+  for(const t of C.themes){ const s = t.sentences.find(s => s.id === id); if(s) return `${t.short} · ${s.role}`; }
+  for(const c of C.characters){ const i = c.sentences.findIndex(s => s.id === id); if(i >= 0) return `人物 ${c.name} ${"①②③④⑤"[i]}`; }
+  for(const t of C.tech){ const i = t.sentences.findIndex(s => s.id === id); if(i >= 0) return `手法 ${t.name} ${"①②③④⑤"[i]}`; }
+  return ""; };
 V.question = ({id}) => {
-  const q = S.content.questions.find(x => x.id === id), st = S.st, s = st.ws || 0, right = rightTypes(q);
-  const picked = st.picked || [];
-  let h = `<div class="step">${["① 认题型","② 三段打算","③ 判断句"].map((x,j) => `<button style="all:unset;flex:1" data-a="ws" data-v="${j}"><span style="display:block" class="${j===s?"on":j<s?"done":""}">${x}</span></button>`).join("")}</div>
-    <div class="glass card"><div class="lab">${esc(q.source)}</div><div class="q" style="margin-top:4px">${esc(q.prompt)}</div></div>`;
+  const q = S.content.questions.find(x => x.id === id), st = S.st, s = st.ws || 0, right = rightTypes(q), n = noteOf(q.id);
+  const picked = st.picked || [], ti = App.typeIdx(q), PN = ti >= 0 ? App.PARA[ti] : ["第 1 段", "第 2 段", "第 3 段"];
+  const qt = S.content.general.qtypes.filter(t => right.includes(t.name));
+  let h = `<div class="step">${STEPS5.map((x,j) => `<button style="all:unset;flex:1" data-a="ws" data-v="${j}"><span style="display:block" class="${j===s?"on":j<s?"done":""}">${j+1} ${x}</span></button>`).join("")}</div>
+    <div class="glass card"><div class="row"><span class="tag sand">${esc(q.source)}</span><span class="sp"></span><button class="link" data-a="openMap" data-v="${q.id}">作文地图 ›</button></div><div class="q" style="margin-top:4px">${esc(q.prompt)}</div></div>`;
+  const next = (lab = "下一步 →") => `<button class="btn small" data-a="ws" data-v="${s+1}" style="margin-top:10px">${lab}</button>`;
   if(s === 0){
     const found = right.every(r => picked.includes(r));
     h += `<div class="zh" style="margin:0 4px 8px">这道题是哪一类？可能不止一类，点你认为对的</div>`
-      + QT_KEYS.map(([n]) => `<button class="opt ${picked.includes(n) ? (right.includes(n) ? "ok" : "no") : ""}" data-a="pickQT" data-v="${n}">${n}${picked.includes(n) ? (right.includes(n) ? " ✓" : " ✗") : ""}</button>`).join("");
+      + QT_KEYS.map(([nm]) => `<button class="opt ${picked.includes(nm) ? (right.includes(nm) ? "ok" : "no") : ""}" data-a="pickQT" data-v="${nm}">${nm}${picked.includes(nm) ? (right.includes(nm) ? " ✓" : " ✗") : ""}</button>`).join("");
     if(found || st.reveal){
-      const qt = S.content.general.qtypes.filter(t => right.includes(t.name));
-      h += `<div class="glass card fade"><div class="zh">参考：<b>${esc(q.qtype)}</b></div>${/引文/.test(q.qtype) ? `<div style="margin-top:6px;font-size:14px">${esc(S.content.general.qtype_notes[0])}</div>` : ""}
-        ${qt.map(t => `<div class="line"><b>${esc(t.name)}</b><div class="muted">怎么认：${esc(t.spot)}</div><div style="font-size:14px">主题句去哪拿：${esc(t.where)}</div>${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>`).join("")}
-        <button class="btn small" data-a="ws" data-v="1" style="margin-top:8px">下一步 →</button></div>`;
+      h += `<div class="glass card fade"><div class="zh">参考：<b>${esc(q.qtype)}</b> · 三段：${PN.map(esc).join(" / ")}</div>${/引文/.test(q.qtype) ? `<div style="margin-top:6px;font-size:14px">${esc(S.content.general.qtype_notes[0])}</div>` : ""}
+        ${qt.map(t => `<div class="line"><b>${esc(t.name)}</b><div class="muted">怎么认：${esc(t.spot)}</div><div style="font-size:14px">主题句去哪拿：${esc(t.where)}</div>${t.note ? `<div class="muted">${esc(t.note)}</div>` : ""}</div>`).join("")}${next()}</div>`;
     } else if(picked.length) h += `<button class="link" data-a="revealQT">看答案</button>`;
   } else if(s === 1){
-    h += `<div class="glass card"><div class="zh">先自己想：三段各写什么、用哪张主题卡的哪一句</div><textarea id="plan" ${NOAUTO} placeholder="比如：第 1 段 代际 立 → 第 2 段 …" style="margin-top:8px;font-family:var(--ui);font-size:15px">${esc(st.plan||"")}</textarea>
-      ${st.shown ? `<div class="fade" style="margin-top:10px"><div class="zh">参考打算</div><div style="font-size:15px;margin-top:4px">${esc(q.plan)}</div>
-      ${planSentences(q.plan).map(({lab, x}) => `<div class="line"><span class="tag ${/· [立推转]$/.test(lab) ? "r" + lab.slice(-1) : ""}">${esc(lab)}</span><div class="q s15">${rich(x.text)}</div><div>${evLinks(x.evidence)}</div></div>`).join("")}</div><button class="btn small" data-a="ws" data-v="2" style="margin-top:10px">下一步 →</button>` : `<button class="btn small" data-a="showPlan" style="margin-top:10px">看参考</button>`}</div>`;
+    const t0 = qt[0] || {steps:[]};
+    h += `<div class="glass card"><div class="lab">开头判断句 · 照这个句头写</div>${t0.steps[0] ? `<div class="q s15" style="margin-top:6px">${rich(t0.steps[0].head)}</div><div class="qt-ex">例（另一道题）：${rich(t0.steps[0].example)}</div>` : ""}
+      <textarea id="mine" ${NOAUTO} style="margin-top:10px" placeholder="In Act One, Seymour …">${esc(n.text||"")}</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn small sec" data-a="saveMine">存下来</button><span class="sp"></span><button class="btn small" data-a="ws" data-v="2">存好，下一步 →</button></div></div>`;
+  } else if(s === 2){
+    const {right: R, opts} = paraOptions(q), pk = st.pk || n.pk || [];
+    h += `<div class="glass card"><div class="zh">三段的第一句各用哪句？每段点一句（可以先看卡片中文再选）。${R.length < 3 ? "这道题第一幕的材料不够三段，参考打算里写了原因。" : ""}</div>
+      ${PN.slice(0, Math.max(R.length, 1)).map((pn, k) => `<div class="pkrow"><div class="pkh"><span class="pnum ${App.PCLS[k]}">第 ${k+1} 段 · ${esc(pn)}</span></div>
+        ${opts.map(o => { const on = pk[k] === o.id, done = st.pkShown, ok = R[k] && R[k].id === o.id;
+          return `<button class="opt ${on ? (done ? (ok ? "ok" : "no") : "sel") : done && ok ? "ok" : ""}" data-a="pickPara" data-k="${k}" data-v="${o.id}"><span class="q s15">${rich(o.text)}</span>${o.tr ? `<div class="trz">${esc(o.tr)}</div>` : ""}${done ? `<div class="muted">${esc(labOf(o.id))}</div>` : ""}</button>`; }).join("")}</div>`).join("")}
+      ${st.pkShown ? `<div class="look"><span class="k">参考打算</span>${esc(q.plan)}</div>${next()}` : `<button class="btn small" data-a="pkShow" style="margin-top:10px">对答案</button>`}</div>`;
+  } else if(s === 3){
+    const {right: R} = paraOptions(q), ev = st.ev || n.ev || [];
+    h += `<div class="glass card"><div class="zh">每段挑 2–3 条证据，写编号就行（比如 E01 E22），不知道编号写关键词也行。</div>
+      ${R.map((x, k) => { const want = (x.evidence||[]).map(id => S.EV[id] && S.EV[id].no).filter(Boolean), got = (ev[k]||"").toUpperCase().match(/E\d\d/g) || [];
+        return `<div class="pkrow"><div class="pkh"><span class="pnum ${App.PCLS[k]}">第 ${k+1} 段 · ${esc(PN[k]||"")}</span><span class="muted" style="margin-left:8px">${rich(x.text).slice(0, 400)}</span></div>
+          <input class="field evin" data-k="${k}" value="${esc(ev[k]||"")}" placeholder="E__ E__ E__" ${NOAUTO}>
+          ${st.evShown ? `<div class="look"><span class="k">卡上配的证据 · 你写对 ${got.filter(g => want.includes(g)).length} / ${want.length}</span>${(x.evidence||[]).map(id => S.EV[id]).filter(Boolean).map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("")}<div class="muted" style="margin-top:4px">用卡外的证据也可以，只要能证明这一段的主题句。</div></div>` : ""}</div>`; }).join("")}
+      ${st.evShown ? next("看整篇对照 →") : `<button class="btn small" data-a="evShow" style="margin-top:10px">对照卡上的证据</button>`}</div>`;
   } else {
-    const qt = S.content.general.qtypes.filter(t => right.includes(t.name));
-    const mine = (S.P.notes[q.id] || {}).text || "";
-    h += qt.map(t => `<div class="glass card"><div class="lab">${esc(t.name)} · 照这个写</div>${t.steps.map(x => `<div class="line"><div class="row"><span class="tag">${esc(x.pos)}</span><span class="muted">${esc(x.do)}</span></div><div class="q s15" style="margin-top:4px">${rich(x.head)}</div><div class="muted" style="margin-top:2px;font-family:var(--quote);font-size:14px">例：${rich(x.example)}</div></div>`).join("")}</div>`).join("");
-    h += `<div class="glass card"><div class="zh">写这道题的开头判断句（存下来，两台设备都能看到）</div><textarea id="mine" ${NOAUTO} style="margin-top:8px">${esc(mine)}</textarea><button class="btn small" data-a="saveMine" style="margin-top:10px">存下来</button></div>`;
+    h += `<div class="glass card"><div class="lab">你的打算</div>
+      <div class="line"><span class="tag">判断句</span><div class="q s15">${esc(n.text || "（还没写）")}</div></div>
+      ${(n.pk||[]).map((pid, k) => `<div class="line"><span class="tag">第 ${k+1} 段</span><span class="muted">${esc(labOf(pid))} · 证据 ${esc((n.ev||[])[k] || "—")}</span></div>`).join("")}
+      <button class="btn small" data-a="openMap" data-v="${q.id}" style="margin-top:10px">和作文地图对照 →</button></div>
+      ${qt.map(t => `<details class="glass card"><summary class="lab" style="cursor:pointer">${esc(t.name)} · 整篇句头（展开）</summary>${t.steps.map(x => `<div class="line"><div class="row"><span class="tag">${esc(x.pos)}</span><span class="muted">${esc(x.do)}</span></div><div class="q s15" style="margin-top:4px">${rich(x.head)}</div></div>`).join("")}</details>`).join("")}`;
   }
   return h;
 };
+A.pickPara = d => { const id = App.cur().args.id, pk = (S.st.pk || noteOf(id).pk || []).slice(); pk[+d.k] = d.v; S.st.pk = pk; S.st.pkShown = false; saveNote(id, {pk}); render(); };
+A.pkShow = () => { S.st.pkShown = true; render(); };
+const readEv = () => { const id = App.cur().args.id, ev = (S.st.ev || noteOf(id).ev || []).slice(); document.querySelectorAll(".evin").forEach(i => ev[+i.dataset.k] = i.value); S.st.ev = ev; saveNote(id, {ev}); };
+A.evShow = () => { readEv(); S.st.evShown = true; render(); };
 A.openQ = d => go("question", {id:d.v});
 A.qf = d => { App.qf = d.v; render(); };
 /* 参考打算里提到的卡片句子（“代际 推”“人物 Hughie ①”“布景与道具”这类），找出来直接给原句。
@@ -80,11 +123,11 @@ function planSentences(plan){
   return out;
 }
 App.planSentences = planSentences; App.QT_KEYS = QT_KEYS; App.rightTypes = rightTypes;
-A.ws = d => { const p = document.getElementById("plan"); if(p) S.st.plan = p.value; S.st.ws = +d.v; S.st.shown = false; render(); };
+A.ws = d => { const m = document.getElementById("mine"); if(m && m.value !== (noteOf(App.cur().args.id).text||"")) saveNote(App.cur().args.id, {text:m.value}); if(document.querySelector(".evin")) readEv(); S.st.ws = +d.v; S.st.pkShown = S.st.evShown = false; render(); window.scrollTo(0,0); };
 A.pickQT = d => { const p = S.st.picked = S.st.picked || []; if(!p.includes(d.v)) p.push(d.v); render(); };
 A.revealQT = () => { S.st.reveal = true; S.st.picked = [...new Set([...(S.st.picked||[]), ...rightTypes(S.content.questions.find(x => x.id === App.cur().args.id))])]; render(); };
 A.showPlan = () => { const p = document.getElementById("plan"); if(p) S.st.plan = p.value; S.st.shown = true; render(); };
-A.saveMine = () => { const id = App.cur().args.id; S.P.notes[id] = {text:document.getElementById("mine").value, u:Date.now()}; save(); App.toast("存好了", null, 2500); };
+A.saveMine = () => { saveNote(App.cur().args.id, {text:document.getElementById("mine").value}); App.toast("存好了", null, 2500); };
 
 /* ---------- 资料 ---------- */
 /* 进度用一个小符号：○ 还没学 · ● 在学 · ✓ 已掌握（12-10 她说满屏“还没学”太丑）；完整文字放在 title 里 */
@@ -109,7 +152,8 @@ const zhAll = () => localStorage.getItem(ZK) === "1";
 A.zhAll = () => { localStorage.setItem(ZK, zhAll() ? "0" : "1"); render(); };
 A.zh1 = (d, b) => { const t = b.nextElementSibling; if(t){ t.classList.toggle("open"); b.classList.toggle("on"); } };
 const TRM = () => { if(App._trv !== S.content.version){ App._trv = S.content.version; App._trm = {}; S.items.forEach(i => { if(i.tr) App._trm[i.id] = i.tr; }); } return App._trm; };
-const zh = id => { const t = TRM()[id]; return t ? `<button class="zbtn" data-a="zh1">中</button><div class="trz rz">${esc(t)}</div>` : ""; };
+const zh = id => { const t = TRM()[id]; return (S.byId[id] ? `<button class="zbtn drb" data-a="drill" data-v="${id}">练</button>` : "") + (t ? `<button class="zbtn" data-a="zh1">中</button><div class="trz rz">${esc(t)}</div>` : ""); };
+A.drill = d => go("drill", {id:d.v});
 /* ---------- 跳转（12-10）：任何地方提到 A / B / C 里的东西，都能点过去 ---------- */
 const anc = id => `<span class="anc" id="S-${id}"></span>`;
 const SECS = {"题型":"题型", "开头":"开头", "背景句":"背景句", "段落句式":"段落句式", "分析三层":"分析三层", "结尾":"结尾", "词块":"词块", "扣题口诀":"扣题口诀", "各部分多长":"各部分多长", "剧情事实":"要记的剧情事实"};
@@ -293,6 +337,10 @@ const must = (k, body, extra, role, id) => `<div class="must ${role ? "r" + role
 const look = (k, body) => `<div class="look">${k ? `<span class="k">${esc(k)}</span>` : ""}${body}</div>`;
 App.must = must; App.look = look;
 const evLinks = ids => (ids||[]).map(id => S.EV[id]).filter(Boolean).map(e => `<button class="src go" data-a="openEv" data-v="${e.id}">${e.no} ${esc(e.zh)}</button>`).join("");
+/* 一张卡（手法、人物）能答哪些题、适合哪些题型；没有题用到就写“现在的题库里没有直接考它” */
+const typeRow = (sents, fallback) => { const qs = new Map(); sents.forEach(x => App.sentUses(x.id).forEach(u => u.t >= 0 && qs.set(u.q.id, u)));
+  const types = [...new Set([...qs.values()].map(u => u.t))].sort();
+  return `<div class="tagrow"><span class="lab">适合题型：</span>${types.length ? types.map(i => `<button class="tg" data-a="openType" data-v="${i}">${esc(App.QT_KEYS[i][0].replace(/题$/, ""))}</button>`).join("") : `<span class="tg">${esc(fallback)}</span>`}<span class="muted" style="margin-left:8px">能答 ${qs.size} 道题</span></div>`; };
 function resB(){
   const sub = S.st.sub || "主题";
   let h = `<div class="row wrap" style="margin-bottom:8px">${["主题","手法","人物","对照"].map(k => `<button class="chip ${k===sub?"on":""}" data-a="sub" data-v="${k}">${k}</button>`).join("")}</div><!--/chips-->`;
@@ -304,8 +352,8 @@ function resB(){
     ${t.views.map(v => must("观点句 · 开头 + 结尾" + (v.teacher ? " · 老师原话" : ""), rich(v.text), anc(v.id) + st(v.id), null, v.id)).join("")}
     ${t.sentences.map(s => { const u = App.useLine(s.id); return must(`<span class="tag r${s.role}">${esc(App.ROLE[s.role])}</span>主题句${u ? ` · <span class="useline">用在：${esc(u)}</span>` : ""}`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, s.role, s.id); }).join("")}
     ${look("关键词", esc(t.keywords))}${look("背景句 · 常考题目", bgLinks(t.background) + " ｜ " + esc(t.questions))}</div>`; }).join("");
-  if(sub === "手法") h += C.tech.map((t, ti) => `<div class="glass card" id="K-${ti}"><b>${esc(t.name)}</b> <span class="muted">${esc(t.en)}</span>${t.sentences.map((s, i) => { const u = App.useLine(s.id); return must(`<span class="tag">${"①②③④⑤"[i]}</span>${u ? `<span class="useline">用在：${esc(u)}</span>` : ""}`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, null, s.id); }).join("")}</div>`).join("");
-  if(sub === "人物") h += C.characters.map(c => `<div class="glass card" id="R-${esc(c.name)}"><b style="font-size:17px">${esc(c.name)}</b>${c.teacher || c.angle ? look("老师怎么说 · 角度", rich(c.teacher||"") + (c.angle ? `<br>${esc(c.angle)}` : "")) : ""}${c.sentences.map((s,i) => { const u = App.useLine(s.id); return must(`<span class="tag">${"①②③④⑤"[i]||""}</span>${u ? `<span class="useline">用在：${esc(u)}</span>` : ""}`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, null, s.id); }).join("")}</div>`).join("");
+  if(sub === "手法") h += C.tech.map((t, ti) => `<div class="glass card" id="K-${ti}"><b>${esc(t.name)}</b> <span class="muted">${esc(t.en)}</span>${typeRow(t.sentences, "④ 点名手法（题目点到这个手法时）")}${t.sentences.map((s, i) => { const u = App.useLine(s.id); return must(`<span class="tag">${"①②③④⑤"[i]}</span>${u ? `<span class="useline">用在：${esc(u)}</span>` : ""}`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, null, s.id); }).join("")}</div>`).join("");
+  if(sub === "人物") h += C.characters.map(c => `<div class="glass card" id="R-${esc(c.name)}"><b style="font-size:17px">${esc(c.name)}</b>${typeRow(c.sentences, "⑤ 人物（题目问到这个人时）")}${c.teacher || c.angle ? look("老师怎么说 · 角度", rich(c.teacher||"") + (c.angle ? `<br>${esc(c.angle)}` : "")) : ""}${c.sentences.map((s,i) => { const u = App.useLine(s.id); return must(`<span class="tag">${"①②③④⑤"[i]||""}</span>${u ? `<span class="useline">用在：${esc(u)}</span>` : ""}`, rich(s.text), anc(s.id) + st(s.id) + `<div class="evs">${evLinks(s.evidence)}</div>`, null, s.id); }).join("")}</div>`).join("");
   if(sub === "对照") h += C.pairs.map((p, pi) => `<div class="glass card" id="P-${pi}"><b>${esc(p.name)}</b>${must("对照的观点", rich(p.thesis))}${p.rows.map(r => `<div class="line"><div style="font-size:14px">${esc(r.point)}</div><div class="evs">${evLinks([r.a, r.b])}</div></div>`).join("")}</div>`).join("");
   return h;
 }
@@ -324,7 +372,7 @@ A.openEv = d => { const e = S.EV[d.v]; if(e) go("ev", {id:d.v, title:`${e.no} ·
 V.ev = ({id}) => {
   const e = S.EV[id], it = S.byId[id];
   const uses = App.usage(it);
-  return App.infoHtml(it) + `<div class="glass card"><div class="row"><span class="zh">进度：${esc(App.status(id))}</span><span class="sp"></span>${e.types.map(t => `<span class="tag sand">${esc(t)}</span>`).join("")}</div></div>`
+  return App.infoHtml(it) + `<div class="glass card"><div class="row"><span class="zh">进度：${esc(App.status(id))}</span><button class="btn small sec" data-a="drill" data-v="${id}" style="margin-left:10px">练一下</button><span class="sp"></span>${e.types.map(t => `<span class="tag sand">${esc(t)}</span>`).join("")}</div></div>`
     + (() => { const b = App.usedInB(id), pr = S.content.pairs.map((p, pi) => ({p, pi})).filter(({p}) => p.rows.some(r => r.a === id || r.b === id));
         return b.length || pr.length ? `<h3>主题卡里用到这一条（${b.length + pr.length} 处）</h3><div class="glass card">${b.map(({lab, s}) => `<button class="item" data-a="goTo" data-el="S-${s.id}"><div class="zh">${esc(lab)}</div><div class="q s15">${rich(s.text)}</div><span class="fgo-arr">在主题卡里看 ›</span></button>`).join("")}${pr.map(({p, pi}) => `<button class="item" data-a="goTo" data-el="P-${pi}"><div class="zh">对照 · ${esc(p.name)}</div><div class="q s15">${rich(p.thesis)}</div><span class="fgo-arr">在主题卡里看 ›</span></button>`).join("")}</div>` : ""; })()
     + (uses.length ? `<h3>在范文里怎么用的（${uses.length} 处）</h3>` + usageList(uses) : `<div class="muted" style="margin:0 4px">现在的范文里还没用到这一条。</div>`);

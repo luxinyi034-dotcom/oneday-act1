@@ -60,14 +60,14 @@ App.trz = trz;
 /* ---------- 证据写成小剧本（12-11，v0.6.0，规范 7.33）：谁说的一行一行列出来，要背的那几行高亮，省略的写“中间略” ---------- */
 const WHO = {ALF:"Alf", MUM:"Dot", HUGHIE:"Hughie", JAN:"Jan", WACKA:"Wacka"};
 function scriptLines(text){
-  const out = []; let who = null, dir = "";
+  const out = []; let who = null, dir = "", gi = 0;
   const re = /([A-Z]{2,})(\s*\[[^\]]*\]|\s*\([^)]*\))?\s*:\s*|"([^"]*)"|\[([^\]]*)\]|（([^）]*)）|\(([^)]*)\)|…/g; let m;
   while((m = re.exec(text))){
     if(m[1]){ who = m[1]; dir = (m[2]||"").trim(); continue; }
     if(m[3] !== undefined){ out.push({who, dir, t:m[3]}); dir = ""; continue; }
     if(m[4] !== undefined){ out.push({stage:m[4]}); continue; }
     if(m[5] !== undefined || m[6] !== undefined){ dir = "(" + (m[5] ?? m[6]) + ")"; continue; }
-    if(m[0] === "…" && out.length && !out[out.length-1].gap) out.push({gap:true});
+    if(m[0] === "…" && out.length && !out[out.length-1].gap) out.push({gap:true, gi:gi++});
   }
   return out;
 }
@@ -84,7 +84,11 @@ function markLine(t, raws){
 function scriptHtml(e){
   const L = scriptLines(e.text), keys = keyPieces(e.snip), raws = rawPieces(e.snip);
   const isKey = t => { const n = nz(t); return n.length >= 4 && keys.some(k => n.includes(k) || k.includes(n)); };
-  return `<div class="script">${L.map(l => l.gap ? `<div class="ln gap">……（中间略）</div>`
+  const G = e.gaps || {};
+  const fill = l => G[l.gi] ? `<div class="gapfill"><div class="gaph">中间省掉的几句（不用背，帮你接上前后）</div>${G[l.gi].map(x => x.who
+      ? `<div class="ln dim"><b>${esc(WHO[x.who] || x.who)}</b>${x.dir ? `<span class="sd">${esc(x.dir)}</span> ` : ""}${rich(x.t)}</div>`
+      : `<div class="ln dim stage"><b></b><span class="sd">[${esc(x.t)}]</span></div>`).join("")}</div>` : `<div class="ln gap">……（中间略，较长，没列出）</div>`;
+  return `<div class="script">${L.map(l => l.gap ? fill(l)
     : l.stage !== undefined ? `<div class="ln stage ${isKey(l.stage) ? "key" : "dim"}"><b></b><span class="sd">[${esc(l.stage)}]</span>${isKey(l.stage) ? `<span class="mk">要回想</span>` : ""}</div>`
     : (() => { const k = isKey(l.t), part = k && markLine(l.t, raws);
         return `<div class="ln ${k ? (part ? "key mix" : "key") : "dim"}"><b>${esc(WHO[l.who] || l.who || "")}</b>${l.dir ? `<span class="sd">${esc(l.dir)}</span> ` : ""}${part || rich(l.t)}${k ? `<span class="mk">要背</span>` : ""}</div>`; })()).join("")}</div>`;
@@ -128,7 +132,7 @@ function evInfo(it, e){
   return `<div class="glass card"><div class="row wrap"><span class="tag">${e.no}</span><span class="zh">${esc(e.zh)}</span><span class="sp"></span>${stars(e.stars)}</div>
     ${sceneTags(e)}
     ${e.dialogue ? scriptHtml(e) : `<div class="script"><div class="ln stage key"><b></b>${rich(e.snip)}<span class="mk">要回想</span></div></div>`}
-    ${trz(it)}
+    ${e.zhfull ? `<div class="trz"><span class="k2">整段意思</span>${esc(e.zhfull)}</div>${it.tr ? `<div class="trz"><span class="k2">要背的那句</span>${esc(it.tr)}</div>` : ""}` : trz(it)}
     ${it.mode === "recall" ? `<div class="must" style="margin-top:10px"><div class="k">改写（作文里这样写，不加引号）</div><div class="q s15">${rich(it.answer)}</div></div>` : ""}
     <div class="layers">
       <div class="ly"><span class="lk must2">要背</span>${e.dialogue ? "高亮的原话（灰色的是前后文，帮你记住谁先说、谁接话，不用背）" : "舞台上发生了什么（回想动作，作文里用自己的话改写）"}</div>
@@ -331,9 +335,11 @@ function todayQ(D){
   return `<div class="glass card"><div class="row"><span class="lab">今日一题 · 2 分钟</span><span class="sp"></span><span class="tag sand">${esc(q.source)}</span>${t >= 0 ? `<span class="tag">${esc(App.QT_KEYS[t][0])}</span>` : ""}</div>
     <div class="q s15" style="margin-top:8px">${esc(q.prompt)}</div>
     <div class="muted" style="margin-top:6px">用今天学的“${esc(card.name)}”：先想这是哪种题型、三段各用哪一句（${t >= 0 ? App.PARA[t].join(" / ") : ""}），再看作文地图对照。</div>
-    <button class="btn small" data-a="openMap" data-v="${q.id}" style="margin-top:10px">想好了，看作文地图 →</button></div>`;
+    <textarea id="tq" ${NOAUTO} style="margin-top:10px;font-family:var(--ui);font-size:15px;min-height:90px" placeholder="第 1 段：代际 立（E01 E22）&#10;第 2 段：……&#10;第 3 段：……">${esc((S.P.notes[q.id]||{}).q3 || "")}</textarea>
+    <div class="row" style="margin-top:10px"><button class="btn small" data-a="tqSave" data-v="${q.id}">存下来，看作文地图 →</button><span class="sp"></span><button class="link" data-a="openQ" data-v="${q.id}">完整练这道题（5 步）›</button></div></div>`;
 }
 App.todayQ = todayQ;
+A.tqSave = d => { const t = document.getElementById("tq"); if(t){ S.P.notes[d.v] = {...(S.P.notes[d.v]||{}), q3:t.value, u:Date.now()}; save(); } App.A.openMap({v:d.v}); };
 
 /* ---------- 打卡日历（每月最多补 2 次） ---------- */
 function calHtml(){
@@ -466,6 +472,19 @@ V.hist = () => {
 A.histDay = d => { S.st.d = d.v; render(); };
 A.histMon = d => { S.st.mon = d.v + "-01"; render(); };
 A.histOpen = d => { const it = S.byId[d.v]; if(!it) return; if(it.ev) App.A.openEv({v:it.ev}); else App.goTo({el:"S-" + it.id}); };
+/* ---------- 资料里直接练一条（12-11 v0.6.1）：只练，不改排期 ---------- */
+V.drill = ({id}) => {
+  const it = S.byId[id]; if(!it) return `<div class="glass card muted">这一条不在背诵范围里。</div>`;
+  if(S.st.id !== id) S.st = {id, dm: it.mode === "recall" ? "recall" : "cloze"};
+  const st = S.st, m = st.dm;
+  const seg = it.mode === "recall" ? "" : `<div class="seg glass" style="margin:0 0 12px"><button data-a="dm" data-v="cloze" class="${m==="cloze"?"on":""}">挖空</button><button data-a="dm" data-v="write" class="${m==="write"?"on":""}">整句默写</button></div>`;
+  let body = m === "recall" ? (st.shown ? `<div class="fade" style="margin-top:12px"><div class="q">${rich(it.show)}</div><div class="q s15" style="margin-top:6px">${rich(it.answer)}</div>${trz(it)}</div>` : `<button class="btn small" data-a="show" style="margin-top:12px">想好了，对照 →</button>`)
+    : m === "cloze" ? clozeHtml(it) : writeHtml(it);
+  return seg + `<div class="glass card"><div class="row"><span class="lab">${esc(it.kind)} · ${esc(it.title)}</span><span class="sp"></span><span class="tag sand">只练，不改排期</span></div><div style="margin-top:8px">${promptHtml(it)}</div>${body}</div>
+    ${(st.czRes || passed() || st.shown) ? `<button class="btn full sec" data-a="dm" data-v="${m}">再练一次</button>` : ""}`;
+};
+V.after_drill = () => V.after_today();
+A.dm = d => { S.st = {id:S.st.id, dm:d.v}; render(); };
 App.ensureDay = ensureDay;
 /* 同步拉来了别的设备的进度以后：今天还没开始就重排；已经开始了，就去掉别处已经学过的“新学” */
 App.reconcileDay = () => {
