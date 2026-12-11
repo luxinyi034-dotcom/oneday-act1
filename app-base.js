@@ -11,11 +11,12 @@ const IC = {
   write:'<svg viewBox="0 0 24 24"><path d="M4 20h4l10-10-4-4L4 16z"/><path d="M13 7l4 4"/></svg>',
   res:'<svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z"/><path d="M9 12h6M9 16h6"/></svg>',
   set:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
+  types:'<svg viewBox="0 0 24 24"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
   list:'<svg viewBox="0 0 24 24"><path d="M5 6h14M5 12h14M5 18h9"/></svg>',
 };
-const NAV5 = [["today","今天","today"],["write","写一题","write"],["essays","范文","list"],["res","资料","res"],["set","设置","set"]];
+const NAV5 = [["types","题型","types"],["today","今天","today"],["essays","范文","list"],["res","资料","res"],["set","设置","set"]];
 const NAV = {m:NAV5, x:NAV5};   /* 12-10 起只有一套底部标签，范文放进来（不再分两种模式） */
-const TITLES = {today:"今天", write:"写一题", question:"写一题", loading:"", res:"资料", set:"设置", essays:"范文", fw:"作文框架", essay:"", ev:"证据", setup:""};
+const TITLES = {today:"今天", types:"题型", qtype:"", qmap:"作文地图", hist:"学习记录", write:"练这个题型", question:"练这个题型", card:"这张卡是什么", loading:"", res:"资料", set:"设置", essays:"范文", fw:"作文框架", essay:"", ev:"证据", setup:""};
 
 function setContent(c){
   S.content = c; S.items = Core.buildItems(c); S.byId = Object.fromEntries(S.items.map(i => [i.id, i]));
@@ -83,7 +84,7 @@ function topHtml(){
   const c = cur(), p = c.page;
   if(p === "setup") return "";
   const [cls, txt] = syncLabel();
-  const title = p === "essay" ? esc(c.args.title || "") : p === "ev" ? esc(c.args.title || "证据") : (TITLES[p] ?? "");
+  const title = (p === "essay" || p === "qtype" || p === "card") && c.args.title ? esc(c.args.title) : p === "ev" ? esc(c.args.title || "证据") : (TITLES[p] ?? "");
   const left = S.stack.length > 1 ? `<button class="back" data-a="back">‹ 返回</button>` : `<div class="hello">Act One · 第一幕背诵</div>`;
   return `<div class="top" id="top"><div>${left}<div class="title">${title}</div></div><div class="topr">
     <button class="sync ${cls}" data-a="nav" data-v="set"><i></i>${txt}</button></div></div>`;
@@ -100,7 +101,7 @@ function render(){
   let body;
   try{ body = fn(c.args || {}); }
   catch(e){ console.error(e); body = `<div class="glass card"><b>这一页出错了</b><div class="muted">${esc(e.message)}</div><button class="btn small sec" data-a="nav" data-v="today" style="margin-top:10px">回到今天</button></div>`; }
-  const wide = c.page === "essay";
+  const wide = ["essay", "types", "qtype", "hist"].includes(c.page);
   document.getElementById("app").innerHTML = topHtml() + `<main class="body ${wide?"wide":""} ${c.page==="res"?"resw":""}">${body}</main>` + navHtml();
   if(V["after_"+c.page]) V["after_"+c.page](c.args || {});
 }

@@ -45,6 +45,17 @@ function compare(answer, typed, strict){
   return { words:A.map((a,k)=>({w:a.raw, ok:ok[k]})), hit, total:n, extra:m-hit, score, pass: strict ? (hit === n && n > 0) : (score >= PASS && hit > 0) };
 }
 
+/* 写出意思就算对（12-11）：观点句、主题句、句式这类自己的句子，写对 85%，或者挖空挑的关键词全写到且写对 60% 以上 */
+function compareKw(answer, typed, id){
+  const r = compare(answer, typed, false), {segs, pick} = holes(answer, id);
+  const kws = [...pick].map(k => norm(segs[k].w)).filter(Boolean), have = typedWords(typed);
+  // 词形变一点也算写到（young / younger、reveal / reveals）：一个是另一个的开头、且至少 4 个字母
+  const near = (a, b) => a === b || (Math.min(a.length, b.length) >= 4 && (a.startsWith(b) || b.startsWith(a)));
+  r.kw = {hit: kws.filter(k => have.some(w => near(k, w))).length, total: kws.length};
+  // 关键词写到八成以上、整句写对六成以上，就算意思对（12-11，她同意“写出意思 + 关键词就算对”）
+  if(!r.pass && r.kw.total && r.kw.hit >= Math.ceil(r.kw.total * 0.8) && r.score >= 0.6){ r.pass = true; r.byKw = true; }
+  return r;
+}
 /* 挖空：只挖要写的词，挑长一点的，大约四成，固定不变（同一条每次挖同样的地方） */
 function holes(text, id){
   const segs = segments(text); const idx = [];
@@ -92,10 +103,12 @@ function buildItems(C){
   C.tech.forEach(t => t.sentences.forEach(s => add({id:s.id, kind:"手法句", group:`手法 · ${t.name}`, title:`${t.name}（${t.en}）`, cue:`手法：${t.name}。证据：${evCue(s.evidence)}`, answer:s.text, mode:"write", star:false, pri:80, evidence:s.evidence, ref:{type:"tech", name:t.name}})));
   C.characters.forEach(c => c.sentences.forEach((s,i) => add({id:s.id, kind:"人物句", group:`人物 · ${c.name}`, title:`${c.name} ${"①②③④⑤"[i]||""}`, cue:`人物：${c.name}。证据：${evCue(s.evidence)}`, answer:s.text, mode:"write", star:false, pri:80, evidence:s.evidence, ref:{type:"char", name:c.name}})));
   const G = C.general;
-  G.intro.forEach(x => add({id:x.id, kind:"开头", group:"A · 开头", title:`开头 · ${x.part}`, cue:`开头的${x.part}${x.note?`（${x.note}）`:""}`, answer:x.text, mode:"write", star:x.stars>=1, pri:30, ref:{type:"A", sec:"intro"}}));
+  // 没有英文句子的“说明”（比如“按第 1 节你这道题的题型模板写”）不背（12-11）；已有的进度不删
+  const realText = t => (String(t).match(/[A-Za-z]{2,}/g) || []).length >= 3;
+  G.intro.filter(x => realText(x.text)).forEach(x => add({id:x.id, kind:"开头", group:"A · 开头", title:`开头 · ${x.part}`, cue:`开头的${x.part}${x.note?`（${x.note}）`:""}`, answer:x.text, mode:"write", star:x.stars>=1, pri:30, ref:{type:"A", sec:"intro"}}));
   G.context.forEach(x => add({id:x.id, kind:"背景句", group:"A · 背景句", title:`背景句 ${x.no}`, cue:`${x.no} · 适合：${x.fits}${x.teacher?"（老师原话）":""}`, answer:x.text, mode:"write", star:x.stars>=1, pri:30, ref:{type:"A", sec:"context"}}));
   G.steps.forEach(s => s.patterns.forEach(p => add({id:p.id, kind:"句式", group:"A · 段落句式", title:`${s.step}`, cue:`${s.step}：${s.role}`, answer:p.text, mode:"write", star:p.stars>=1, pri:50, ref:{type:"A", sec:"steps"}})));
-  G.conclusion.forEach(x => add({id:x.id, kind:"结尾", group:"A · 结尾", title:`结尾 · ${x.part}`, cue:`结尾的${x.part}${x.note?`（适合：${x.note}）`:""}`, answer:x.text, mode:"write", star:x.stars>=1, pri:50, ref:{type:"A", sec:"conclusion"}}));
+  G.conclusion.filter(x => realText(x.text)).forEach(x => add({id:x.id, kind:"结尾", group:"A · 结尾", title:`结尾 · ${x.part}`, cue:`结尾的${x.part}${x.note?`（适合：${x.note}）`:""}`, answer:x.text, mode:"write", star:x.stars>=1, pri:50, ref:{type:"A", sec:"conclusion"}}));
   G.phrases.forEach(g => g.items.forEach(p => add({id:p.id, kind:"词块", group:`A · ${g.group}`, title:g.group, cue:`${p.zh}`, answer:p.en, mode:"write", star:p.stars>=1, pri:60, ref:{type:"A", sec:"phrases"}})));
   // 同一条内容可能出现两次（同一句挂在两处），只留第一次
   // 中文翻译（12-11）：内容里带 tr 的对象，按 id 挂到条目上
@@ -104,7 +117,32 @@ function buildItems(C){
   items.forEach(it => { if(TR[it.id]) it.tr = TR[it.id]; });
   const seen = new Set(); const out = [];
   items.forEach((it,k) => { if(seen.has(it.id)) return; seen.add(it.id); it.seq = k; out.push(it); });
+  out.cards = buildCards(C, out);
   return out;
+}
+/* ---------- 卡（12-11，v0.6.0）：新学一次学一张卡，按“部分”学 ---------- */
+// 主题卡：观点句一部分，每句主题句连同它的证据一部分；写法卡：A 的每一节；手法、人物同主题卡；剩下没挂在句子上的证据单独一张
+function buildCards(C, items){
+  const has = new Set(items.map(i => i.id)), keep = ids => ids.filter(id => has.has(id));
+  const G = C.general, cards = [];
+  const sentParts = (ss, lab) => ss.map((s, i) => ({lab: lab(s, i), role: s.role, head: s.id, ids: keep([s.id, ...(s.evidence||[])])}));
+  const themes = C.themes.map((t, i) => ({t, i})).sort((a, b) => b.t.stars - a.t.stars || a.i - b.i).map(({t}) => ({key:"T:" + t.short, kind:"主题卡", name:t.name, en:t.en, stars:t.stars, ref:t.short,
+    parts:[{lab:"观点句", ids:keep(t.views.map(v => v.id))}, ...sentParts(t.sentences, s => s.role)]}));
+  const W = [
+    {key:"W:开头结尾", kind:"写法卡", name:"开头和结尾", parts:[{lab:"开头", ids:keep(G.intro.map(x => x.id))}, {lab:"结尾", ids:keep(G.conclusion.map(x => x.id))}]},
+    {key:"W:句式", kind:"写法卡", name:"主体段句式", parts:G.steps.map(s => ({lab:s.step, ids:keep(s.patterns.map(p => p.id))}))},
+    {key:"W:背景句", kind:"写法卡", name:"背景句", parts:[{lab:"背景句", ids:keep(G.context.map(x => x.id))}]},
+    {key:"W:词块", kind:"写法卡", name:"词块", parts:G.phrases.map(g => ({lab:g.group, ids:keep(g.items.map(p => p.id))}))},
+  ];
+  themes.forEach((c, i) => { cards.push(c); if(W[i]) cards.push(W[i]); });
+  C.tech.forEach(t => cards.push({key:"K:" + t.name, kind:"手法卡", name:t.name, en:t.en, parts:sentParts(t.sentences, (s, i) => "①②③④⑤"[i])}));
+  C.characters.forEach(c => cards.push({key:"R:" + c.name, kind:"人物卡", name:c.name, parts:sentParts(c.sentences, (s, i) => "①②③④⑤"[i])}));
+  const inCard = new Set(cards.flatMap(c => c.parts.flatMap(p => p.ids)));
+  const rest = C.evidence.filter(e => has.has(e.id) && !inCard.has(e.id));
+  if(rest.length) cards.push({key:"E:其他", kind:"证据", name:"其他证据", parts:rest.map(e => ({lab:e.no, ids:[e.id]}))});
+  const byId = Object.fromEntries(items.map(i => [i.id, i]));
+  cards.forEach(c => { c.parts = c.parts.filter(p => p.ids.length); c.parts.forEach(p => p.ids.forEach(id => { if(byId[id] && !byId[id].card) byId[id].card = c.key; })); });
+  return cards.filter(c => c.parts.length);
 }
 
 /* ---------- 进度 ---------- */
@@ -131,22 +169,25 @@ function learned(ctx){ return {r:1, st:0, m:false, due:addDays(ctx.day, 1), n:0,
 function inExamWindow(settings, day){ if(!settings.exam) return false; const d = daysBetween(day, settings.exam); return d >= 0 && d <= EXAM_WINDOW; }
 
 /* 今天的队列：到期的复习（先“忘了”的，再按到期日）+ 新学几条。排好就存起来，中途退出接着做。 */
-/* 新学的顺序：一句主题句（或观点句）和它要用的、还没学的证据算一块，一起学；每块后面插一条 A 的句子或句式 */
-function newOrder(items, P, exclude){
-  const S = P.settings, byId = Object.fromEntries(items.map(i => [i.id, i]));
-  const fresh = it => it && !P.items[it.id] && (S.scope === "all" || it.star) && !(exclude && exclude.has(it.id));
-  const used = new Set(), blocks = [], side = [];
-  const take = (arr, it) => { if(fresh(it) && !used.has(it.id)){ used.add(it.id); arr.push(it); } };
-  items.filter(it => !it.ev && (it.pri <= 10 || it.pri === 80)).sort((a,b) => a.pri - b.pri || a.seq - b.seq).forEach(it => {
-    const blk = []; take(blk, it); if(blk.length) (it.evidence||[]).forEach(id => take(blk, byId[id])); if(blk.length) blocks.push(blk);
-  });
-  items.filter(it => it.ev).sort((a,b) => a.pri - b.pri || a.seq - b.seq).forEach(it => { const blk = []; take(blk, it); if(blk.length) blocks.push(blk); });
-  items.filter(it => !it.ev).sort((a,b) => a.pri - b.pri || a.seq - b.seq).forEach(it => take(side, it));
-  const out = []; let s = 0;
-  blocks.forEach(blk => { out.push(...blk); if(s < side.length) out.push(side[s++]); });
-  while(s < side.length) out.push(side[s++]);
+/* 新学（12-11 改）：一次学一张卡，按卡里的“部分”整块排（主题卡 = 观点句、每句主题句连同它的证据）。
+   先排她选的那张（settings.card），再按默认顺序。返回一块一块的数组。 */
+function newBlocks(items, P, exclude){
+  const S = P.settings, byId = Object.fromEntries(items.map(i => [i.id, i])), used = new Set();
+  const fresh = it => it && !P.items[it.id] && (S.scope === "all" || it.star) && !(exclude && exclude.has(it.id)) && !used.has(it.id);
+  const cards = (items.cards || []).slice(), k = cards.findIndex(c => c.key === S.card);
+  if(k > 0) cards.unshift(cards.splice(k, 1)[0]);
+  const blocks = [];
+  cards.forEach(c => c.parts.forEach(p => { const b = p.ids.map(id => byId[id]).filter(fresh); b.forEach(it => used.add(it.id)); if(b.length) blocks.push(b); }));
+  return blocks;
+}
+// 按块取：至少一块；再加下一块会超过 n + 2 条就停
+function takeBlocks(blocks, n){
+  const out = [];
+  for(const b of blocks){ if(out.length && out.length + b.length > n + 2) break; out.push(...b); if(out.length >= n) break; }
   return out;
 }
+function newOrder(items, P, exclude){ return newBlocks(items, P, exclude).flat(); }
+function pickNew(items, P, n, exclude){ return takeBlocks(newBlocks(items, P, exclude), n); }
 function buildQueue(items, P, day){
   const S = P.settings, exam = inExamWindow(S, day);
   const inScope = it => S.scope === "all" || it.star;
@@ -154,9 +195,13 @@ function buildQueue(items, P, day){
     .filter(it => exam || inScope(it) || P.items[it.id])
     .sort((a,b) => { const pa = P.items[a.id], pb = P.items[b.id]; return (pb.last==="忘了") - (pa.last==="忘了") || pa.due.localeCompare(pb.due) || a.seq - b.seq; });
   const examExtra = exam ? items.filter(it => { const p = P.items[it.id]; return p && !p.m && !(p.due && p.due <= day); }) : [];
-  const revIds = (exam ? [...rev, ...examExtra] : rev.slice(0, S.maxReview)).map(it => ({id:it.id, k:"rev"}));
-  const fresh = newOrder(items, P).slice(0, S.newPerDay);
-  return {q:[...fresh.map(it => ({id:it.id, k:"new"})), ...revIds], done:{}, exam, u:Date.now()};
+  // 先复习、再新学（12-11 N0）；挑出来的复习按卡排在一起（卡的顺序 → 先“忘了” → 到期早的）
+  const cardIx = Object.fromEntries((items.cards || []).map((c, i) => [c.key, i]));
+  const chosen = exam ? [...rev, ...examExtra] : rev.slice(0, S.maxReview);
+  const urg = new Map(chosen.map((it, i) => [it.id, i]));
+  const revIds = chosen.slice().sort((a, b) => (cardIx[a.card] ?? 999) - (cardIx[b.card] ?? 999) || urg.get(a.id) - urg.get(b.id)).map(it => ({id:it.id, k:"rev"}));
+  const fresh = pickNew(items, P, S.newPerDay);
+  return {q:[...revIds, ...fresh.map(it => ({id:it.id, k:"new"}))], done:{}, exam, u:Date.now()};
 }
 const isDone = (D, id) => !!(D && D.done && D.done[id] && D.done[id].d);
 
@@ -189,5 +234,5 @@ function makeupLeft(P, day){ const mon = day.slice(0,7); return MAX_MAKEUP_PER_M
 function streak(P, day){ let n = 0, d = day; if(!P.checkins[d]) d = addDays(d, -1); while(P.checkins[d]){ n++; d = addDays(d, -1); } return n; }
 
 window.Core = {DAY_START_HOUR, PASS, MAX_MAKEUP_PER_MONTH, EXAM_WINDOW, today, addDays, daysBetween, segments, norm, answerWords, compare, holes, hint, hintBtns,
-  buildItems, emptyProgress, schedule, learned, inExamWindow, buildQueue, newOrder, isDone, merge, same, makeupLeft, streak};
+  compareKw, buildItems, emptyProgress, schedule, learned, inExamWindow, buildQueue, newOrder, newBlocks, pickNew, isDone, merge, same, makeupLeft, streak};
 })();

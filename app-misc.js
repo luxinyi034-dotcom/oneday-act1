@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.5.4";
+const APP_VERSION = "0.6.0";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -170,6 +170,8 @@ V.set = () => {
     <div class="glass card"><div class="lab">每天</div>
       <div class="zh" style="margin:10px 0 6px">新学几条</div>${chips("newPerDay", [3,6,10,15])}
       <div class="zh" style="margin:8px 0 6px">复习最多几条</div>${chips("maxReview", [10,20,30,999], v => v===999 ? "不限" : v)}
+      <div class="zh" style="margin:8px 0 6px">新学哪张卡</div><div class="row"><span style="font-size:14px">${s.card ? esc(((S.items.cards||[]).find(c => c.key === s.card)||{}).name || "默认顺序") : "按默认顺序（主题卡按星级，中间穿插写法卡）"}</span><span class="sp"></span><button class="btn small sec" data-a="nav2" data-v="pick">选一张</button></div>
+      <div class="muted" style="margin-top:4px">每天按“部分”整块排：一句主题句连同它的证据算一部分，不拆开。</div>
       <div class="zh" style="margin:8px 0 6px">练哪些</div>${chips("scope", ["star","all"], v => v==="star" ? "只练带星的（第一轮）" : "全部")}
       <div class="muted" style="margin-top:6px">今天还没开始做时，改了马上重排；已经开始了，明天起生效。没排进今天的明天再排，不会丢。一天从凌晨 4 点算起。</div></div>
     <div class="glass card"><div class="lab">外观</div><div class="seg glass" style="margin:10px 0 6px">${[["auto","跟系统"],["light","浅色"],["dark","深色"]].map(([k,l]) => `<button data-a="theme" data-v="${k}" class="${themeSetting()===k?"on":""}">${l}</button>`).join("")}</div>
