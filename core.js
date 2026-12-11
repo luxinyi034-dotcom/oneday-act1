@@ -98,6 +98,10 @@ function buildItems(C){
   G.conclusion.forEach(x => add({id:x.id, kind:"结尾", group:"A · 结尾", title:`结尾 · ${x.part}`, cue:`结尾的${x.part}${x.note?`（适合：${x.note}）`:""}`, answer:x.text, mode:"write", star:x.stars>=1, pri:50, ref:{type:"A", sec:"conclusion"}}));
   G.phrases.forEach(g => g.items.forEach(p => add({id:p.id, kind:"词块", group:`A · ${g.group}`, title:g.group, cue:`${p.zh}`, answer:p.en, mode:"write", star:p.stars>=1, pri:60, ref:{type:"A", sec:"phrases"}})));
   // 同一条内容可能出现两次（同一句挂在两处），只留第一次
+  // 中文翻译（12-11）：内容里带 tr 的对象，按 id 挂到条目上
+  const TR = {}; const walk = o => { if(Array.isArray(o)) o.forEach(walk); else if(o && typeof o === "object"){ if(o.id && o.tr) TR[o.id] = o.tr; Object.values(o).forEach(walk); } };
+  walk([C.themes, C.tech, C.characters, C.general, C.evidence]);
+  items.forEach(it => { if(TR[it.id]) it.tr = TR[it.id]; });
   const seen = new Set(); const out = [];
   items.forEach((it,k) => { if(seen.has(it.id)) return; seen.add(it.id); it.seq = k; out.push(it); });
   return out;

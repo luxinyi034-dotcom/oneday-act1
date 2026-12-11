@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.5.2";
+const APP_VERSION = "0.5.4";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -20,10 +20,12 @@ V.essays = () => {
 };
 A.openEssay = d => {
   const es = S.content.essays.find(e => e.id === d.k); if(!es) return;
-  if(S.mode !== "x"){ S.mode = "x"; S.stack = [{page:"essays", args:{}}]; }
+  /* 从别处点进范文：压进栈，按“返回”回到原来那一页（12-11 修） */
+  const pm = S.mode; S.mode = "x";
   const pos = S.P.pos[es.id] || {};
   // 从框架页点例句进来（带 si）时用“全文”档，保证那一句看得到
   go("essay", {id:es.id, title:es.title, pi: d.pi != null ? +d.pi : (pos.pi ?? 0), si: d.si != null ? +d.si : (pos.si ?? null), lv: d.si != null ? 2 : null});
+  const prev = S.stack[S.stack.length-2]; if(prev) prev.mode = pm;
 };
 const LV = [["骨架句", ["T","L","P","BG","TH","MAP","CO"]], ["+ 证据句", ["T","L","P","BG","TH","MAP","CO","X","E"]], ["全文", null], ["默写", "dict"], ["框架", "fw"]];
 const LVORDER = [4, 0, 1, 2, 3];

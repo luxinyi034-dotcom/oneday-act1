@@ -53,12 +53,16 @@ function usageHtml(list){
     <button class="link" data-a="openEssay" data-k="${esc(u.es.id)}" data-pi="${u.pi}" data-si="${u.si}">在范文里看这一段 ›</button></div>`).join("");
 }
 
+/* 中文意思（12-11 她要求：学的时候直接在英文下面看懂） */
+const trz = it => it.tr ? `<div class="trz">${esc(it.tr)}</div>` : "";
+App.trz = trz;
+
 /* ---------- 一条内容的完整信息（新学第 1 步、资料里都用） ---------- */
 function infoHtml(it){
   const e = it.ev ? S.EV[it.ev] : null;
   let h = `<div class="glass card"><div class="row"><span class="lab">${esc(it.kind)} · ${esc(it.title)}</span><span class="sp"></span>${e ? stars(e.stars) : ""}</div>`;
-  if(it.mode === "recall") h += `<div class="must"><div class="k">要回想 · 舞台上发生了什么（不逐字背）</div><div class="q">${rich(it.show)}</div></div><div class="must"><div class="k">改写（作文里这样用）</div><div class="q s15">${rich(it.answer)}</div></div>`;
-  else h += `<div class="must"><div class="k">要背</div><div class="q">${rich(it.answer)}</div></div>`;
+  if(it.mode === "recall") h += `<div class="must"><div class="k">要回想 · 舞台上发生了什么（不逐字背）</div><div class="q">${rich(it.show)}</div></div><div class="must"><div class="k">改写（作文里这样用）</div><div class="q s15">${rich(it.answer)}</div>${trz(it)}</div>`;
+  else h += `<div class="must"><div class="k">要背</div><div class="q">${rich(it.answer)}</div>${trz(it)}</div>`;
   if(it.who) h += `<div class="muted" style="margin-top:4px">${esc(it.who)}</div>`;
   h += `</div>`;
   if(e){
@@ -95,7 +99,7 @@ function clozeHtml(it){
     const cls = res ? (Core.norm(cz[k]||"") === Core.norm(w) ? "good" : "bad") : "";
     return `${esc(lead)}<input class="hole ${cls}" data-h="${k}" value="${esc(cz[k]||"")}" style="width:${Math.max(3, Core.norm(w).length)+2}ch" ${NOAUTO} ${res?"readonly":""}>${esc(tail)}`;
   }).join("");
-  let h = `<div class="q" style="line-height:2.4;margin-top:10px">${inner}</div>`;
+  let h = `<div class="q" style="line-height:2.4;margin-top:10px">${inner}</div>${trz(it)}`;
   if(!res) h += `<div class="row" style="margin-top:12px"><button class="btn small" data-a="clozeCheck">对答案 →</button></div>`;
   else {
     const all = [...pick].every(k => Core.norm(cz[k]||"") === Core.norm(segs[k].w));
@@ -109,7 +113,7 @@ function clozeHtml(it){
 function writeHtml(it){
   const st = S.st, res = st.res, wrong = res && !res.pass && !st.over;
   let h = "";
-  if(wrong) h += `<div class="answerbox fade"><div class="zh" style="color:var(--sage-ink)">正确答案（记住后点下面的按钮重写）</div><div class="q">${rich(it.answer)}</div></div>`;
+  if(wrong) h += `<div class="answerbox fade"><div class="zh" style="color:var(--sage-ink)">正确答案（记住后点下面的按钮重写）</div><div class="q">${rich(it.answer)}</div>${trz(it)}</div>`;
   h += `<div class="muted" style="font-family:var(--quote);font-size:14px;min-height:18px;letter-spacing:.03em;margin-top:8px">${st.hl ? esc(Core.hint(it.answer, st.hl)) : ""}</div>`;
   h += `<textarea id="ans" placeholder="打字，或用 Apple Pencil 直接写" ${NOAUTO} ${res && (res.pass || st.over) ? "readonly" : ""}>${esc(st.typed||"")}</textarea>`;
   if(wrong){
@@ -117,7 +121,7 @@ function writeHtml(it){
       <div class="row" style="margin-top:10px"><button class="btn small full" data-a="retry">我已记住，重新默写</button></div>
       <button class="link" data-a="override">我其实写对了（改判）</button></div>`;
   } else if(res){
-    h += `<div class="fade zh" style="margin-top:8px">${st.over ? "改判为写对" : `写对了 ${res.hit} / ${res.total}`}${st.tries ? ` · 中间错过 ${st.tries} 次` : ""}${st.hu ? " · 用了提示" : ""}</div>
+    h += trz(it) + `<div class="fade zh" style="margin-top:8px">${st.over ? "改判为写对" : `写对了 ${res.hit} / ${res.total}`}${st.tries ? ` · 中间错过 ${st.tries} 次` : ""}${st.hu ? " · 用了提示" : ""}</div>
       ${res.words.some(w => !w.ok) && !st.over ? `<div class="q s15 diff">${res.words.map(w => `<span class="${w.ok?"ok":"miss"}">${esc(w.w)}</span>`).join(" ")}</div>` : ""}`;
   } else {
     h += `<div class="row" style="margin-top:10px">${Core.hintBtns(st.hl, "hint")}<button class="btn small" data-a="check" style="flex:1">对答案 →</button></div>`;
@@ -175,7 +179,7 @@ function learnHtml(it){
   if(ls === last && uses.length) return h + usageHtml(uses) + `<button class="btn full" data-a="learnDone">学完这一条 ✓</button>`;
   const nextBtn = (lab) => ls === last ? `<button class="btn full" data-a="learnDone">学完这一条 ✓</button>` : `<button class="btn full" data-a="ls" data-v="${ls+1}">${lab}</button>`;
   if(it.mode === "recall"){
-    return h + `<div class="glass card"><div class="lab">动作 · 回想</div>${promptHtml(it)}${st.shown ? `<div class="fade" style="margin-top:12px"><div class="q">${rich(it.show)}</div><div class="q s15" style="margin-top:6px">${rich(it.answer)}</div></div>` : `<button class="btn small" data-a="show" style="margin-top:12px">想好了，对照 →</button>`}</div>`
+    return h + `<div class="glass card"><div class="lab">动作 · 回想</div>${promptHtml(it)}${st.shown ? `<div class="fade" style="margin-top:12px"><div class="q">${rich(it.show)}</div><div class="q s15" style="margin-top:6px">${rich(it.answer)}</div>${trz(it)}</div>` : `<button class="btn small" data-a="show" style="margin-top:12px">想好了，对照 →</button>`}</div>`
       + (st.shown ? nextBtn("下一步 →") : "");
   }
   if(ls === 1) return h + `<div class="glass card"><div class="lab">挖空</div>${promptHtml(it)}${clozeHtml(it)}</div>` + (st.czRes ? nextBtn(st.czAll ? "下一步：整句默写 →" : "记住了，下一步 →") : "");
@@ -190,7 +194,7 @@ function reviewHtml(it){
   let sug = null, ready = false;
   if(m === "recall"){
     if(!st.shown) h += `<button class="btn small" data-a="show" style="margin-top:12px">想好了，对照 →</button>`;
-    else { h += `<div class="fade" style="margin-top:12px"><div class="q">${rich(it.show)}</div><div class="q s15" style="margin-top:6px">${rich(it.answer)}</div></div>`; ready = true; }
+    else { h += `<div class="fade" style="margin-top:12px"><div class="q">${rich(it.show)}</div><div class="q s15" style="margin-top:6px">${rich(it.answer)}</div>${trz(it)}</div>`; ready = true; }
   } else if(m === "cloze"){
     h += clozeHtml(it); if(st.czRes){ ready = true; sug = st.czAll ? "记得" : "模糊"; }
   } else {
@@ -240,7 +244,7 @@ A.learnDone = () => {
 };
 A.grade = d => {
   const id = S.st.id, prev = P().items[id] ? {...P().items[id]} : null, hint = !!(S.st.hu || S.st.over);
-  P().items[id] = Core.schedule(prev, d.v, {day:day(), hint}); markDone(id); save();
+  P().items[id] = Core.schedule(prev, d.v, {day:day(), hint}); markDone(id); ensureDay().done[id].g = d.v; save();   /* g：那天的自评，给“学习记录”用（12-11 起存） */
   const next = P().items[id];
   S.st = {}; render(); window.scrollTo(0,0);
   toast(`已记成“${d.v}” · ${next.m ? "这条掌握了 ✓" : "下次 " + next.due.slice(5).replace("-","/")}`, () => {

@@ -124,8 +124,10 @@ function findTarget(cat, sub, html){
 A.goTo = d => {
   const el = d.el; if(!el) return;
   const pl = placeOf(el);
-  App.findQ = ""; S.mode = "m";
-  App.root("res"); S.st = {seg: pl.seg, sub: pl.sub}; App.lastSeg = pl.seg; App.render();
+  App.findQ = "";
+  /* 从今天 / 范文 / 证据页跳来：压进栈，留着“返回”；已经在资料页里跳：原地换 */
+  if(App.cur().page !== "res"){ App.keep(); S.mode = "m"; S.stack.push({page:"res", args:{}}); }
+  S.st = {seg: pl.seg, sub: pl.sub}; App.lastSeg = pl.seg; App.render();
   setTimeout(() => {
     const t = document.getElementById(el); if(!t) return;
     const box = t.closest(".must,.line,.qt,.look") || t.closest(".card") || t;

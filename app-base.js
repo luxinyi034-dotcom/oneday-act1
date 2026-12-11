@@ -22,9 +22,11 @@ function setContent(c){
   S.EV = Object.fromEntries(c.evidence.map(e => [e.id, e]));
 }
 function cur(){ return S.stack[S.stack.length-1] || {page:"today"}; }
-function go(page, args={}, replace=false){ if(replace) S.stack.pop(); S.stack.push({page, args}); S.st = {}; render(); window.scrollTo(0,0); }
+/* 跳到别的页前，把这一页做到哪（S.st）、滚到哪、哪种模式记在栈里，按“返回”原样回来（12-11 修：以前跳去资料 / 范文会清空栈，没有返回键） */
+function keep(){ const c = S.stack[S.stack.length-1]; if(c){ c.st = S.st; c.y = window.scrollY; c.mode = S.mode; } }
+function go(page, args={}, replace=false){ if(replace) S.stack.pop(); else keep(); S.stack.push({page, args}); S.st = {}; render(); window.scrollTo(0,0); }
 function root(page, args={}){ S.stack = [{page, args}]; S.st = {}; render(); window.scrollTo(0,0); }
-function back(){ if(S.stack.length > 1){ S.stack.pop(); S.st = {}; render(); } }
+function back(){ if(S.stack.length > 1){ S.stack.pop(); const c = cur(); S.st = c.st || {}; if(c.mode) S.mode = c.mode; render(); window.scrollTo(0, c.y || 0); } }
 
 /* ---------- 保存：先存本机，过几秒同步 ---------- */
 let syncTimer = null;
@@ -115,7 +117,7 @@ A.mode = d => { S.mode = d.v; root(d.v === "x" ? "essays" : "today"); };
 A.undo = () => { const u = S.toast && S.toast.undo; S.toast = null; drawToast(); if(u) u(); };
 A.sync = () => runSync("手动");
 
-window.App = {S, V, A, esc, rich, stars, IC, go, root, back, save, render, toast, runSync, refreshContent, setContent, cur, drawTop};
+window.App = {S, V, A, esc, rich, stars, IC, go, root, back, save, render, toast, runSync, refreshContent, setContent, cur, drawTop, keep};
 /* iPad：打字时藏起底部导航；对完答案收起键盘 */
 const TOUCH = matchMedia("(pointer:coarse)").matches;
 App.hideKb = () => { if(TOUCH && document.activeElement && /INPUT|TEXTAREA/.test(document.activeElement.tagName)) document.activeElement.blur(); };

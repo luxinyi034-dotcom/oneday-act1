@@ -38,6 +38,7 @@ button{font:inherit;color:inherit}
 .card{padding:16px 18px;margin-bottom:14px}
 .lab{font-size:11px;letter-spacing:.14em;color:var(--ink3);text-transform:uppercase}
 .zh{font-size:13px;color:var(--ink2)}
+.trz{font-size:13.5px;line-height:1.65;color:var(--ink2);margin-top:6px}
 .muted{color:var(--ink3);font-size:12.5px}
 .big{font-size:32px;font-weight:300;letter-spacing:-.01em;line-height:1.1}
 .q{font-family:var(--quote);font-size:17px;line-height:1.55;color:var(--ink)}
