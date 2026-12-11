@@ -2,7 +2,7 @@
 (function(){
 "use strict";
 const {S, V, A, esc, rich, go, root, save, render, toast} = App;
-const APP_VERSION = "0.5.1";
+const APP_VERSION = "0.5.2";
 const DEFAULT_REPO = "luxinyi034-dotcom/oneday-act1-data";
 
 /* ---------- 范文 ---------- */
@@ -122,8 +122,8 @@ function dictHtml(es, p, pi){
     ${srcs ? `<div class="muted" style="margin-top:6px">用到：${srcs}</div>` : ""}
     <div class="muted" style="font-family:var(--quote);font-size:14px;min-height:18px;margin-top:6px">${d.hl ? esc(Core.hint(s.t, d.hl)) : ""}</div>
     <textarea id="dw" ${NOAUTO} placeholder="写这一句…（回车对答案）" ${res ? "readonly" : ""}>${esc(d.typed||"")}</textarea>`;
-  if(!res) h += `<div class="row" style="margin-top:10px"><button class="btn small sec" data-a="dictHint">提示${d.hl ? ` ${d.hl}/2` : ""}</button><button class="btn small" data-a="dictCheck" style="flex:1">对答案 →</button></div><button class="link" data-a="dictSkip">想不起来，看答案</button>`;
-  else h += `<div class="fade" style="margin-top:10px"><div class="zh">写对了 ${res.hit} / ${res.total}（${Math.round(res.score*100)}%）${d.hl ? " · 用了提示" : ""}</div>
+  if(!res) h += `<div class="row" style="margin-top:10px">${Core.hintBtns(d.hl, "dictHint")}<button class="btn small" data-a="dictCheck" style="flex:1">对答案 →</button></div><button class="link" data-a="dictSkip">想不起来，看答案</button>`;
+  else h += `<div class="fade" style="margin-top:10px"><div class="zh">写对了 ${res.hit} / ${res.total}（${Math.round(res.score*100)}%）${d.hu ? " · 用了提示" : ""}</div>
       <div class="q s15 diff" style="margin-top:4px">${res.words.map(w => `<span class="${w.ok?"ok":"miss"}">${esc(w.w)}</span>`).join(" ")}</div>
       <div class="muted" style="margin-top:6px">${esc(s.why)}</div>
       <div class="row" style="margin-top:10px"><button class="btn small sec" data-a="dictRetry">重写这句</button><button class="btn small" data-a="dictNext" style="flex:1">${d.i + 1 < n ? "下一句 →" : "写完这一段 ✓"}</button></div></div>`;
@@ -131,13 +131,13 @@ function dictHtml(es, p, pi){
 }
 const curEs = () => S.content.essays.find(e => e.id === App.cur().args.id);
 const readDw = () => { const t = document.getElementById("dw"); if(t && S.st.dw) S.st.dw.typed = t.value; };
-A.dictHint = () => { readDw(); const d = S.st.dw; d.hl = Math.min(2, (d.hl||0) + 1); render(); };
+A.dictHint = x => { readDw(); const d = S.st.dw, v = +x.v; d.hl = d.hl === v ? 0 : v; if(d.hl) d.hu = true; render(); };
 A.dictCheck = () => { readDw(); App.hideKb(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed); render(); };
 A.dictSkip = () => { readDw(); App.hideKb(); const d = S.st.dw, s = curEs().paras[S.st.pi].sentences[d.i]; d.res = Core.compare(s.t, d.typed || ""); render(); };
 A.dictRetry = () => { const d = S.st.dw; d.res = null; d.typed = ""; render(); document.getElementById("dw")?.focus(); };
 A.dictNext = () => {
   const es = curEs(), p = es.paras[S.st.pi], d = S.st.dw;
-  d.scores[d.i] = Math.round(d.res.score * 100); d.i++; d.res = null; d.typed = ""; d.hl = 0;
+  d.scores[d.i] = Math.round(d.res.score * 100); d.i++; d.res = null; d.typed = ""; d.hl = 0; d.hu = 0;
   if(d.i >= p.sentences.length){
     const avg = Math.round(d.scores.reduce((a,b) => a + b, 0) / p.sentences.length), k = dkey(es, S.st.pi);
     S.P.dict = S.P.dict || {}; const old = S.P.dict[k];

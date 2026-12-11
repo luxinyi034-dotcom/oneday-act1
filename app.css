@@ -53,6 +53,8 @@ h3{font-size:15px;font-weight:600;margin:18px 4px 10px}
 .btn:active{transform:scale(.97)}
 .btn.sec{background:var(--surf);color:var(--ink);border-color:var(--hair2);box-shadow:none}
 .btn.small{min-height:38px;padding:0 16px;font-size:13px}
+.btn.sec.hintb{padding:0 12px}
+.btn.sec.hintb.on{background:var(--mist);color:var(--sage-ink);border-color:var(--sage)}
 .btn.full{width:100%}
 .btn[disabled]{opacity:.45;pointer-events:none}
 .link{border:0;background:none;color:var(--sage-ink);cursor:pointer;padding:6px 0;font-size:13px;min-height:32px}

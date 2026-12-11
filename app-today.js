@@ -117,10 +117,10 @@ function writeHtml(it){
       <div class="row" style="margin-top:10px"><button class="btn small full" data-a="retry">我已记住，重新默写</button></div>
       <button class="link" data-a="override">我其实写对了（改判）</button></div>`;
   } else if(res){
-    h += `<div class="fade zh" style="margin-top:8px">${st.over ? "改判为写对" : `写对了 ${res.hit} / ${res.total}`}${st.tries ? ` · 中间错过 ${st.tries} 次` : ""}${st.hl ? " · 用了提示" : ""}</div>
+    h += `<div class="fade zh" style="margin-top:8px">${st.over ? "改判为写对" : `写对了 ${res.hit} / ${res.total}`}${st.tries ? ` · 中间错过 ${st.tries} 次` : ""}${st.hu ? " · 用了提示" : ""}</div>
       ${res.words.some(w => !w.ok) && !st.over ? `<div class="q s15 diff">${res.words.map(w => `<span class="${w.ok?"ok":"miss"}">${esc(w.w)}</span>`).join(" ")}</div>` : ""}`;
   } else {
-    h += `<div class="row" style="margin-top:10px"><button class="btn small sec" data-a="hint">提示${st.hl ? ` ${st.hl}/2` : ""}</button><button class="btn small" data-a="check" style="flex:1">对答案 →</button></div>`;
+    h += `<div class="row" style="margin-top:10px">${Core.hintBtns(st.hl, "hint")}<button class="btn small" data-a="check" style="flex:1">对答案 →</button></div>`;
   }
   return h;
 }
@@ -194,7 +194,7 @@ function reviewHtml(it){
   } else if(m === "cloze"){
     h += clozeHtml(it); if(st.czRes){ ready = true; sug = st.czAll ? "记得" : "模糊"; }
   } else {
-    h += writeHtml(it); if(passed()){ ready = true; sug = (st.tries || st.hl || st.over || st.res.words.some(w => !w.ok)) ? "模糊" : "记得"; }
+    h += writeHtml(it); if(passed()){ ready = true; sug = (st.tries || st.hu || st.over || st.res.words.some(w => !w.ok)) ? "模糊" : "记得"; }
     else if(st.res) h += `<button class="link" data-a="giveup">想不起来，记成“忘了”</button>`;
   }
   if(ready) h += `<div class="muted" style="margin-top:10px">${p.last ? `上次：${p.last} · ` : ""}自评决定下次：忘了 = 明天 · 模糊 = 3 天后 · 记得 = 7 天后${p.st ? ` · 已连续记得 ${p.st} 次` : ""}</div>` + gradeBar(sug);
@@ -229,7 +229,7 @@ const readTyped = () => { const ta = document.getElementById("ans"); if(ta) S.st
 const readHoles = () => { document.querySelectorAll("[data-h]").forEach(i => (S.st.cz = S.st.cz || {})[i.dataset.h] = i.value); };
 A.ls = d => { readTyped(); const id = S.st.id; S.st = {id, ls:+d.v}; render(); window.scrollTo(0,0); };
 A.show = () => { S.st.shown = true; render(); };
-A.hint = () => { readTyped(); S.st.hl = Math.min(2, (S.st.hl||0) + 1); render(); };
+A.hint = d => { readTyped(); const v = +d.v; S.st.hl = S.st.hl === v ? 0 : v; if(S.st.hl) S.st.hu = true; render(); };
 A.check = () => { readTyped(); App.hideKb(); const it = S.byId[S.st.id]; S.st.res = Core.compare(it.answer, S.st.typed, it.kind === "短引文"); if(!S.st.res.pass) S.st.tries = (S.st.tries||0) + 1; render(); };
 A.retry = () => { S.st.typed = ""; S.st.res = null; render(); document.getElementById("ans")?.focus(); };
 A.override = () => { S.st.over = true; render(); };
@@ -239,7 +239,7 @@ A.learnDone = () => {
   const id = S.st.id; if(!P().items[id]) P().items[id] = Core.learned({day:day()});   /* 另一台设备已经学过的不覆盖 */ markDone(id); save(); S.st = {}; render(); window.scrollTo(0,0);
 };
 A.grade = d => {
-  const id = S.st.id, prev = P().items[id] ? {...P().items[id]} : null, hint = !!(S.st.hl || S.st.over);
+  const id = S.st.id, prev = P().items[id] ? {...P().items[id]} : null, hint = !!(S.st.hu || S.st.over);
   P().items[id] = Core.schedule(prev, d.v, {day:day(), hint}); markDone(id); save();
   const next = P().items[id];
   S.st = {}; render(); window.scrollTo(0,0);

@@ -61,7 +61,11 @@ function holes(text, id){
     if([...pick].some(j => Math.abs(pos(j) - pos(k)) <= 1)) continue;
     pick.add(k);
   }
-  return {segs, pick};
+  return {segs, pick: new Set([...pick].sort((a,b) => a - b))};   // 按原文先后排，对答案时空的顺序和句子一致（12-11 修）
+}
+// 提示 1 / 2 两个按钮：点哪个显示哪个，再点同一个收起；用过任何一个都记“用了提示”（12-11 改，原来只能往上加不能切换）
+function hintBtns(hl, action){
+  return [1,2].map(v => `<button class="btn small sec hintb ${hl===v?"on":""}" data-a="${action}" data-v="${v}" title="${v===1?"每个词只给首字母":"给出前一半的词"}">提示 ${v}</button>`).join("");
 }
 function hint(text, level){
   const ws = answerWords(text);
@@ -180,6 +184,6 @@ const same = (x, y) => JSON.stringify(x) === JSON.stringify(y);
 function makeupLeft(P, day){ const mon = day.slice(0,7); return MAX_MAKEUP_PER_MONTH - Object.entries(P.checkins).filter(([d,c]) => c.mk && d.slice(0,7) === mon).length; }
 function streak(P, day){ let n = 0, d = day; if(!P.checkins[d]) d = addDays(d, -1); while(P.checkins[d]){ n++; d = addDays(d, -1); } return n; }
 
-window.Core = {DAY_START_HOUR, PASS, MAX_MAKEUP_PER_MONTH, EXAM_WINDOW, today, addDays, daysBetween, segments, norm, answerWords, compare, holes, hint,
+window.Core = {DAY_START_HOUR, PASS, MAX_MAKEUP_PER_MONTH, EXAM_WINDOW, today, addDays, daysBetween, segments, norm, answerWords, compare, holes, hint, hintBtns,
   buildItems, emptyProgress, schedule, learned, inExamWindow, buildQueue, newOrder, isDone, merge, same, makeupLeft, streak};
 })();
